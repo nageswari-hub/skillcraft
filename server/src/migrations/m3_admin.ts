@@ -86,4 +86,15 @@ export function runAdminMigrations(db: DatabaseSync): void {
       updated_at TEXT DEFAULT (datetime('now'))
     );
   `);
+
+  // PR #07: Scoped Promo Codes (Course/Cohort)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_promo_scopes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      promo_id INTEGER NOT NULL UNIQUE,
+      scope_type TEXT NOT NULL DEFAULT 'global' CHECK(scope_type IN ('global', 'course', 'cohort')),
+      scope_id INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
 }

@@ -140,3 +140,30 @@ export function fetchUserTimeline(userId: number): Promise<{
 }> {
   return apiFetch(`/api/admin/users/${userId}/timeline`);
 }
+
+export interface PromoScopeRow {
+  promo_id: number;
+  code: string;
+  discount_type: 'percent' | 'fixed';
+  discount_value: number;
+  active: number;
+  scope_type: 'global' | 'course' | 'cohort';
+  scope_id: number;
+  course_title: string | null;
+  cohort_title: string | null;
+}
+
+export function fetchPromoScopes(): Promise<{ scopes: PromoScopeRow[] }> {
+  return apiFetch('/api/admin/promos/scopes');
+}
+
+export function updatePromoScope(
+  promoId: number,
+  scope_type: 'global' | 'course' | 'cohort',
+  scope_id: number
+): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/promos/${promoId}/scope`, {
+    method: 'PUT',
+    body: JSON.stringify({ scope_type, scope_id }),
+  });
+}
