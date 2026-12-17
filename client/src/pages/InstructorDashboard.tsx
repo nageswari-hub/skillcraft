@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
 import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
 import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
@@ -691,6 +692,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     + Add Cohort
                   </button>
                 </div>
+                {user?.role === 'instructor' && <WaitlistPanel cohorts={course.cohorts} onAdmitted={loadAll} />}
                 {user?.role === 'instructor' && <DripTimeline cohorts={course.cohorts} modules={course.modules} />}
               </div>
 
