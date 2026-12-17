@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
@@ -598,6 +599,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     + Add Cohort
                   </button>
                 </div>
+                {user?.role === 'instructor' && <DripTimeline cohorts={course.cohorts} modules={course.modules} />}
               </div>
 
               {/* Drip Modules */}
