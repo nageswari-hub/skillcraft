@@ -1,3 +1,4 @@
+import { Announcements } from '../features/instructor/cohorts/Announcements';
 import { AssignmentRubric, RubricFields, rubricError } from '../features/instructor/grading/RubricBuilder';
 import { saveRubric, type RubricCriterion } from '../features/instructor/api';
 import { SessionResources } from '../features/instructor/workshops/SessionResources';
@@ -782,6 +783,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     + Add Cohort
                   </button>
                 </div>
+                {user?.role === 'instructor' && <Announcements cohorts={course.cohorts} />}
                 {user?.role === 'instructor' && <WaitlistPanel cohorts={course.cohorts} onAdmitted={loadAll} />}
                 {user?.role === 'instructor' && <DripTimeline cohorts={course.cohorts} modules={course.modules} />}
               </div>

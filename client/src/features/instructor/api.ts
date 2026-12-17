@@ -211,26 +211,37 @@ export function fetchAtRisk(id: number, signal: AbortSignal) {
   return apiFetch<AtRiskReport>(`/api/instructor/cohorts/${id}/at-risk`, { signal });
 }
 
-export interface RubricCriterion {
-  id?: number;
-  criteria: string;
-  description: string;
-  weight: number;
-  max_pts: number;
+export interface AnnouncementInput {
+  title: string;
+  message: string;
+  pinned: boolean;
 }
 
-const rubricPath = (id: number) => `/api/instructor/assignments/${id}/rubrics`;
-
-export function fetchRubric(id: number) {
-  return apiFetch<{ criteria: RubricCriterion[] }>(rubricPath(id));
+export interface Announcement extends AnnouncementInput {
+  id: number;
+  cohort_id: number;
+  instructor_id: number;
+  created_at: string;
 }
 
-export function saveRubric(id: number, criteria: RubricCriterion[], existing = false) {
-  return apiFetch<{ criteria: RubricCriterion[] }>(rubricPath(id), {
-    method: existing ? 'PUT' : 'POST', body: JSON.stringify({ criteria }),
+const announcementPath = (id: number) => `/api/instructor/cohorts/${id}/announcements`;
+
+export function fetchAnnouncements(id: number, signal: AbortSignal) {
+  return apiFetch<{ announcements: Announcement[] }>(announcementPath(id), { signal });
+}
+
+export function postAnnouncement(id: number, input: AnnouncementInput) {
+  return apiFetch<{ announcement: Announcement }>(announcementPath(id), {
+    method: 'POST', body: JSON.stringify(input),
   });
 }
 
-export function deleteRubric(id: number) {
-  return apiFetch(rubricPath(id), { method: 'DELETE' });
+export function editAnnouncement(id: number, postId: number, changes: Partial<AnnouncementInput>) {
+  return apiFetch<{ announcement: Announcement }>(`${announcementPath(id)}/${postId}`, {
+    method: 'PATCH', body: JSON.stringify(changes),
+  });
+}
+
+export function deleteAnnouncement(id: number, postId: number) {
+  return apiFetch(`${announcementPath(id)}/${postId}`, { method: 'DELETE' });
 }
