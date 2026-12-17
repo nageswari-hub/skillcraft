@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { fetchInstructorHealth } from '../features/instructor/api';
+import { fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
   Plus,
@@ -11,6 +11,8 @@ import {
   Play,
   Square,
   Trash2,
+  ArrowUp,
+  ArrowDown,
   ExternalLink,
 } from 'lucide-react';
 import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
@@ -263,6 +265,30 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     } catch (err) {
       setBanner({ type: 'err', text: (err as Error).message });
     }
+  };
+
+  const [savingSchedule, setSavingSchedule] = useState<number | null>(null);
+  const [scheduleMessage, setScheduleMessage] = useState<{ id: number; error: boolean; text: string } | null>(null);
+
+  const changeSchedule = async (id: number, changes: { moduleIds?: number[]; shiftDays?: number }) => {
+    setSavingSchedule(id);
+    setScheduleMessage(null);
+    try {
+      await updateModuleSchedule(id, changes);
+      await loadAll();
+      setScheduleMessage({ id, error: false, text: changes.moduleIds ? 'Module order saved.' : 'Drip schedule shifted.' });
+    } catch (error) {
+      setScheduleMessage({ id, error: true, text: (error as Error).message });
+    } finally {
+      setSavingSchedule(null);
+    }
+  };
+
+  const moveModule = (course: Course, index: number, direction: number) => {
+    const moduleIds = course.modules.map(m => m.id);
+    const target = index + direction;
+    [moduleIds[index], moduleIds[target]] = [moduleIds[target], moduleIds[index]];
+    void changeSchedule(course.id, { moduleIds });
   };
 
   const handleDeleteModule = async (moduleId: number) => {
@@ -577,10 +603,36 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
               {/* Drip Modules */}
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase text-slate-500">Drip Schedule Modules</div>
+                {user?.role === 'instructor' && course.modules.length > 0 && (
+                  <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={event => {
+                    event.preventDefault();
+                    const shiftDays = Number(new FormData(event.currentTarget).get('shiftDays'));
+                    if (!shiftDays) {
+                      setScheduleMessage({ id: course.id, error: true, text: 'Enter a positive or negative number of days.' });
+                      return;
+                    }
+                    void changeSchedule(course.id, { shiftDays });
+                  }}>
+                    <label className="text-slate-600">
+                      Shift all modules by
+                      <input name="shiftDays" type="number" required step="1" min="-180" max="180"
+                        placeholder="+/-" className="mx-2 w-20 rounded-lg border border-slate-200 p-2" />
+                      days
+                    </label>
+                    <button disabled={savingSchedule !== null}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50">Apply shift</button>
+                    {savingSchedule === course.id && <span role="status">Saving...</span>}
+                    {scheduleMessage?.id === course.id && (
+                      <span role="status" className={scheduleMessage.error ? 'text-red-700' : 'text-emerald-700'}>
+                        {scheduleMessage.text}
+                      </span>
+                    )}
+                  </form>
+                )}
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
-                  {course.modules.map((m) => (
+                  {course.modules.map((m, index) => (
                     <div key={m.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
-                      <div>
+                      <div className="flex-1">
                         <span className="font-mono text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mr-2">
                           Day +{m.unlock_day}
                         </span>
@@ -589,7 +641,21 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                           ({m.lesson_type} · {m.duration_min}m)
                         </span>
                       </div>
+                      {user?.role === 'instructor' && (
+                        <div className="flex text-indigo-700">
+                          <button type="button" aria-label={`Move ${m.title} up`} className="p-1.5 disabled:opacity-25"
+                            disabled={index === 0 || savingSchedule !== null} onClick={() => moveModule(course, index, -1)}>
+                            <ArrowUp className="h-4 w-4" />
+                          </button>
+                          <button type="button" aria-label={`Move ${m.title} down`} className="p-1.5 disabled:opacity-25"
+                            disabled={index === course.modules.length - 1 || savingSchedule !== null}
+                            onClick={() => moveModule(course, index, 1)}>
+                            <ArrowDown className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
                       <button
+                        disabled={savingSchedule !== null}
                         onClick={() => handleDeleteModule(m.id)}
                         className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
                         title="Delete module"
