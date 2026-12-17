@@ -53,3 +53,19 @@ export function updateDraft(id: number, title: string, description: string) {
     body: JSON.stringify({ title, description }),
   });
 }
+
+export interface CohortBatch {
+  courseId: number;
+  startDate: string;
+  count: number;
+  capacity: number;
+  frequency: 'monthly' | 'biweekly';
+}
+
+export function requestCohortBatch(batch: CohortBatch, preview: boolean) {
+  return apiFetch<{
+    cohorts: Array<{ title: string; start_date: string; end_date: string }>;
+    price_cents: number;
+    schedule_label: string;
+  }>('/api/instructor/cohorts/batch', { method: 'POST', body: JSON.stringify({ ...batch, preview }) });
+}
