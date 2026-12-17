@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink } from 'lucide-react';
 import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
+import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 
 interface PromoCode {
   id: number;
@@ -179,11 +180,14 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Platform Admin Dashboard</h1>
-        <p className="text-sm text-slate-600">
-          Approve instructor payouts, configure promo codes, oversee recurring cohorts, and verify issued credentials.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Platform Admin Dashboard</h1>
+          <p className="text-sm text-slate-600">
+            Approve instructor payouts, configure promo codes, oversee recurring cohorts, and verify issued credentials.
+          </p>
+        </div>
+        <AdminHealthBadge />
       </div>
 
       {banner && (
