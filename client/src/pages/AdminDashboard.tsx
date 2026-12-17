@@ -14,6 +14,7 @@ import { RefundsTab } from '../features/admin/RefundsTab';
 import { FeeTiersPanel } from '../features/admin/FeeTiersPanel';
 import { PayoutRequestsTable } from '../features/admin/PayoutRequestsTable';
 import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedgerPanel';
+import { CertBrandingPanel } from '../features/admin/CertBrandingPanel';
 
 interface PromoCode {
   id: number;
@@ -457,7 +458,9 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
       {/* TAB 4: Certificate Registry */}
       {tab === 'certs' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="space-y-4">
+          <CertBrandingPanel />
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -504,6 +507,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
 
