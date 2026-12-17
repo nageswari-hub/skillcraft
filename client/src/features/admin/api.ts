@@ -200,3 +200,44 @@ export function fetchPromoRedemptions(promoId: number): Promise<{
 }> {
   return apiFetch(`/api/admin/promos/${promoId}/redemptions`);
 }
+
+export interface RefundRecord {
+  id: number;
+  enrollment_id: number;
+  student_name: string;
+  student_email: string;
+  course_title: string;
+  cohort_title: string;
+  refund_cents: number;
+  instructor_clawback_cents: number;
+  platform_clawback_cents: number;
+  reason: string;
+  processed_by: string;
+  processed_at: string;
+}
+
+export interface RefundableEnrollment {
+  enrollment_id: number;
+  student_name: string;
+  course_title: string;
+  cohort_title: string;
+  net_cents: number;
+}
+
+export function fetchRefunds(): Promise<{
+  refunds: RefundRecord[];
+  refundable: RefundableEnrollment[];
+}> {
+  return apiFetch('/api/admin/refunds');
+}
+
+export function processRefund(payload: {
+  enrollment_id: number;
+  refund_dollars?: number;
+  reason: string;
+}): Promise<{ id: number }> {
+  return apiFetch('/api/admin/refunds', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}

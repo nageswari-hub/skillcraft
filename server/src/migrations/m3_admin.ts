@@ -97,4 +97,18 @@ export function runAdminMigrations(db: DatabaseSync): void {
       updated_at TEXT DEFAULT (datetime('now'))
     );
   `);
+
+  // PR #10: Refund & Enrollment Clawback Engine
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_refunds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      enrollment_id INTEGER NOT NULL UNIQUE,
+      refund_cents INTEGER NOT NULL,
+      instructor_clawback_cents INTEGER NOT NULL,
+      platform_clawback_cents INTEGER NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      processed_by TEXT NOT NULL DEFAULT '',
+      processed_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
 }
