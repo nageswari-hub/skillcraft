@@ -1,3 +1,4 @@
+import { AtRiskStudents } from '../features/instructor/cohorts/AtRiskStudents';
 import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
 import { LivePolls } from '../features/instructor/workshops/LivePolls';
 import React, { useEffect, useState } from 'react';
@@ -545,6 +546,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {/* TAB 1: Course & Drip Builder */}
       {tab === 'builder' && (
         <div className="space-y-6">
+          {user?.role === 'instructor' && <AtRiskStudents courses={courses} />}
           <form onSubmit={handleCreateCourse} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Plus className="h-4 w-4 text-indigo-600" />
