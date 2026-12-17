@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
 import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
 import { cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
@@ -124,6 +125,7 @@ interface Props {
 
 export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [tab, setTab] = useState<'builder' | 'sessions' | 'reviews' | 'payouts'>('builder');
+  const [batchCourse, setBatchCourse] = useState<number | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -598,7 +600,23 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
               {/* Recurring Cohorts */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
-                <div className="text-xs font-bold uppercase text-slate-500">Recurring Cohorts</div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold uppercase text-slate-500">Recurring Cohorts</div>
+                  {user?.role === 'instructor' && (
+                    <button type="button" onClick={() => setBatchCourse(course.id)}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
+                      Generate Recurring Cohorts
+                    </button>
+                  )}
+                </div>
+                {batchCourse === course.id && (
+                  <BatchGenerator courses={courses} initialCourse={course.id} onClose={() => setBatchCourse(null)}
+                    onCreated={count => {
+                      setBatchCourse(null);
+                      setBanner({ type: 'ok', text: `Created ${count} recurring cohort${count === 1 ? '' : 's'}.` });
+                      void loadAll();
+                    }} />
+                )}
                 <div className="grid md:grid-cols-3 gap-2.5">
                   {course.cohorts.map((ch) => (
                     <div key={ch.id} className="bg-white rounded-xl border border-slate-200 p-3 text-xs">
