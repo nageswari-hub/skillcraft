@@ -342,3 +342,31 @@ export interface LedgerCohortRow {
 export function fetchAdminLedger(): Promise<{ summary: LedgerSummary; rows: LedgerCohortRow[] }> {
   return apiFetch('/api/admin/ledger');
 }
+
+export interface CertBranding {
+  id: number;
+  issuer_title: string;
+  signatory_name: string;
+  signatory_role: string;
+  accent_hex: string;
+  seal_text: string;
+  updated_by: string;
+  updated_at: string;
+}
+
+export function fetchCertBranding(): Promise<{ branding: CertBranding }> {
+  return apiFetch('/api/admin/certs/branding');
+}
+
+export function saveCertBranding(payload: {
+  issuer_title: string;
+  signatory_name: string;
+  signatory_role: string;
+  accent_hex: string;
+  seal_text: string;
+}): Promise<{ branding: CertBranding }> {
+  return apiFetch('/api/admin/certs/branding', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
