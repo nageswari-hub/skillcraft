@@ -1,6 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 export function runInstructorMigrations(db: DatabaseSync): void {
+  const sessionColumns = db.prepare('PRAGMA table_info(live_sessions)').all();
+  if (!sessionColumns.some(column => column.name === 'checkin_rotated_at')) {
+    db.exec('ALTER TABLE live_sessions ADD COLUMN checkin_rotated_at TEXT');
+  }
   const columns = db.prepare('PRAGMA table_info(courses)').all();
   if (!columns.some(column => column.name === 'is_draft')) {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
@@ -16,6 +20,39 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     );
     CREATE INDEX IF NOT EXISTS idx_instructor_resources_session
       ON instructor_session_resources(session_id);
+    CREATE TABLE IF NOT EXISTS instructor_attendance_overrides (
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      excused INTEGER NOT NULL CHECK(excused IN (0, 1)),
+      PRIMARY KEY (session_id, student_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS instructor_qa_status (
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      question_id INTEGER NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
+      answered INTEGER NOT NULL DEFAULT 0 CHECK(answered IN (0, 1)),
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (session_id, question_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS instructor_polls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      question TEXT NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('multiple_choice','pulse')),
+      options TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','active','closed')),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_polls_session ON instructor_polls(session_id);
+    CREATE TABLE IF NOT EXISTS instructor_poll_votes (
+      poll_id INTEGER NOT NULL REFERENCES instructor_polls(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      option_index INTEGER NOT NULL CHECK(option_index >= 0),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (poll_id, student_id)
+    );
 
     CREATE TABLE IF NOT EXISTS instructor_course_meta (
       course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
