@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
 import { fetchInstructorHealth } from '../features/instructor/api';
 import {
   Layers,
@@ -494,6 +495,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   {course.cohorts.length} recurring cohort(s) · {course.modules.length} drip module(s)
                 </span>
               </div>
+
+              {user?.role === 'instructor' && <SyllabusEditor courseId={course.id} />}
 
               {/* Recurring Cohorts */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
