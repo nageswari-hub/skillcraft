@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
-import { fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
+import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
+import { cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
   Plus,
@@ -19,6 +20,7 @@ import {
 import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
 
 interface Course {
+  is_draft: number;
   id: number;
   title: string;
   category: string;
@@ -230,6 +232,42 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       </div>
     );
   }
+
+  const [copying, setCopying] = useState<number | null>(null);
+  const [editingDraft, setEditingDraft] = useState<number | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  const duplicateCourse = async (course: Course) => {
+    if (!window.confirm(`Duplicate "${course.title}" as a draft? Only the blueprint and modules will be copied. The draft may appear in the course catalog.`)) return;
+    setCopying(course.id);
+    try {
+      const copy = await cloneCourse(course.id);
+      setBanner({ type: 'ok', text: `Created draft "${copy.title}".` });
+      await loadAll();
+      setEditingDraft(copy.courseId);
+      requestAnimationFrame(() => document.getElementById(`course-${copy.courseId}`)?.scrollIntoView());
+    } catch (error) {
+      setBanner({ type: 'err', text: (error as Error).message });
+    } finally {
+      setCopying(null);
+    }
+  };
+
+  const saveDraft = async (event: React.FormEvent<HTMLFormElement>, id: number) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setSavingDraft(true);
+    try {
+      await updateDraft(id, String(data.get('title')), String(data.get('description')));
+      setEditingDraft(null);
+      setBanner({ type: 'ok', text: 'Draft changes saved.' });
+      await loadAll();
+    } catch (error) {
+      setBanner({ type: 'err', text: (error as Error).message });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -509,7 +547,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           </form>
 
           {courses.map((course) => (
-            <div key={course.id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div key={course.id} id={`course-${course.id}`} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-semibold text-indigo-600 uppercase">
@@ -521,6 +559,42 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   {course.cohorts.length} recurring cohort(s) · {course.modules.length} drip module(s)
                 </span>
               </div>
+
+              {user?.role === 'instructor' && (
+                <>
+                  <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+                    {course.is_draft === 1 && (
+                      <>
+                        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">Draft</span>
+                        <button type="button" disabled={savingDraft} className="text-indigo-700"
+                          onClick={() => setEditingDraft(course.id)}>Edit draft</button>
+                      </>
+                    )}
+                    <button type="button" disabled={copying !== null || savingDraft}
+                      onClick={() => duplicateCourse(course)}
+                      className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
+                      {copying === course.id ? 'Duplicating...' : 'Duplicate Course Blueprint'}
+                    </button>
+                  </div>
+                  {course.is_draft === 1 && editingDraft === course.id && (
+                    <form onSubmit={event => saveDraft(event, course.id)} className="space-y-3 rounded-xl bg-slate-50 p-4 text-sm">
+                      <label className="block font-medium">Course title
+                        <input name="title" required minLength={3} defaultValue={course.title}
+                          className="mt-1 w-full rounded-lg border border-slate-200 p-2" />
+                      </label>
+                      <label className="block font-medium">Description
+                        <textarea name="description" required minLength={10} defaultValue={course.description}
+                          className="mt-1 w-full rounded-lg border border-slate-200 p-2" />
+                      </label>
+                      <button disabled={savingDraft} className="mr-3 rounded-lg bg-indigo-600 px-3 py-2 text-white">
+                        {savingDraft ? 'Saving...' : 'Save draft'}
+                      </button>
+                      <button type="button" disabled={savingDraft} onClick={() => setEditingDraft(null)}>Cancel</button>
+                    </form>
+                  )}
+                  <SyllabusEditor courseId={course.id} />
+                </>
+              )}
 
               {/* Recurring Cohorts */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
