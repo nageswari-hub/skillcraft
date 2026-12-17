@@ -101,3 +101,28 @@ export function updateInstructorKyc(
     body: JSON.stringify(payload),
   });
 }
+
+export interface ManagedUser {
+  id: number;
+  name: string;
+  email: string;
+  role: 'student' | 'instructor' | 'admin';
+  enrollments_count: number;
+  courses_count: number;
+  suspended: number;
+  suspension_reason: string;
+}
+
+export function fetchManagedUsers(): Promise<{ users: ManagedUser[] }> {
+  return apiFetch('/api/admin/users');
+}
+
+export function updateUserRoleStatus(
+  userId: number,
+  payload: { role?: 'student' | 'instructor' | 'admin'; suspended?: boolean; reason?: string }
+): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/users/${userId}/role-status`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}

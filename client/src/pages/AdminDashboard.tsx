@@ -6,6 +6,7 @@ import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
 import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
+import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
 
 interface PromoCode {
   id: number;
@@ -547,34 +548,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {tab === 'users' && (
         <div className="space-y-4">
           <InstructorKycPanel />
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-6 py-3">Name</th>
-                <th className="px-6 py-3">Email</th>
-                <th className="px-6 py-3">Role</th>
-                <th className="px-6 py-3">Enrollments</th>
-                <th className="px-6 py-3">Courses Owned</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="px-6 py-3 font-semibold">{u.name}</td>
-                  <td className="px-6 py-3 text-slate-600">{u.email}</td>
-                  <td className="px-6 py-3">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-slate-100 text-slate-800">
-                      {u.role}
-                    </span>
-                  </td>
-                  <td className="px-6 py-3">{u.enrollments_count}</td>
-                  <td className="px-6 py-3">{u.courses_count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          <UsersGovernanceTable currentUserId={user.id} />
         </div>
       )}
 

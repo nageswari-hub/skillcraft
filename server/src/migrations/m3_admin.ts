@@ -74,4 +74,16 @@ export function runAdminMigrations(db: DatabaseSync): void {
     insKyc.run(3, 1, 'Verified AI Architect', 'ID & Stripe Connect KYC verified.', 'Sophia Chen', '2026-10-01 10:00:00');
     insKyc.run(4, 0, 'Verified Educator', 'Awaiting tax ID verification.', '', null);
   }
+
+  // PR #05: User Role & Suspension Controls
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_user_status (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      suspended INTEGER NOT NULL DEFAULT 0,
+      reason TEXT NOT NULL DEFAULT '',
+      updated_by TEXT DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
 }
