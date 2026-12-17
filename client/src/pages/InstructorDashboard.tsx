@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { fetchInstructorHealth } from '../features/instructor/api';
 import {
   Layers,
   Plus,
@@ -192,6 +193,18 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
+  const [apiStatus, setApiStatus] = useState('Checking…');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchInstructorHealth(controller.signal)
+      .then(({ ok, domain }) => setApiStatus(ok && domain === 'instructor' ? 'Connected' : 'Unavailable'))
+      .catch(() => {
+        if (!controller.signal.aborted) setApiStatus('Unavailable');
+      });
+    return () => controller.abort();
+  }, []);
+
   useEffect(() => {
     if (user && isInstructorOrAdmin) {
       void loadAll();
@@ -348,6 +361,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
         <p className="text-sm text-slate-600">
           Build courses with recurring cohorts & drip schedules, run live check-ins, review submissions, and withdraw earnings.
         </p>
+        <p role="status" className="mt-1 text-xs text-slate-500">Instructor API: {apiStatus}</p>
       </div>
 
       {banner && (
