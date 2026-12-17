@@ -134,4 +134,16 @@ export function runAdminMigrations(db: DatabaseSync): void {
     insFt.run('default', 0, 'Standard Platform Split', 15, 'Sophia Chen');
     insFt.run('instructor', 3, 'Founding Partner Tier', 10, 'Sophia Chen');
   }
+
+  // PR #13: Payout Hold & Compliance Flagging
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_payout_holds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      payout_id INTEGER NOT NULL UNIQUE,
+      on_hold INTEGER NOT NULL DEFAULT 1,
+      reason TEXT NOT NULL DEFAULT '',
+      flagged_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
 }
