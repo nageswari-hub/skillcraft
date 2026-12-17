@@ -1,0 +1,131 @@
+import React, { useEffect, useState } from 'react';
+import { Clock } from 'lucide-react';
+import { fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
+import { UserTimelineDrawer } from './UserTimelineDrawer';
+
+interface Props {
+  currentUserId: number;
+}
+
+export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
+  const [users, setUsers] = useState<ManagedUser[]>([]);
+  const [reasons, setReasons] = useState<Record<number, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [timelineUserId, setTimelineUserId] = useState<number | null>(null);
+
+  const load = async () => {
+    const res = await fetchManagedUsers();
+    setUsers(res.users);
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const handleRoleChange = async (userId: number, role: ManagedUser['role']) => {
+    setError(null);
+    try {
+      await updateUserRoleStatus(userId, { role });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const handleToggleSuspend = async (u: ManagedUser) => {
+    setError(null);
+    try {
+      await updateUserRoleStatus(u.id, {
+        suspended: !u.suspended,
+        reason: reasons[u.id] ?? u.suspension_reason ?? '',
+      });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      {error && (
+        <div className="px-6 py-2.5 bg-rose-50 text-rose-700 text-xs font-semibold border-b border-rose-200">
+          {error}
+        </div>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <tr>
+              <th className="px-6 py-3">User</th>
+              <th className="px-6 py-3">Role</th>
+              <th className="px-6 py-3">Status</th>
+              <th className="px-6 py-3">Activity</th>
+              <th className="px-6 py-3 text-right">Governance Controls</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {users.map((u) => (
+              <tr key={u.id} className={u.suspended ? 'bg-rose-50/40' : ''}>
+                <td className="px-6 py-3">
+                  <div className="font-semibold text-slate-900">{u.name}</div>
+                  <div className="text-xs text-slate-500">{u.email}</div>
+                </td>
+                <td className="px-6 py-3">
+                  <select
+                    value={u.role}
+                    onChange={(e) => void handleRoleChange(u.id, e.target.value as ManagedUser['role'])}
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold bg-white"
+                  >
+                    <option value="student">student</option>
+                    <option value="instructor">instructor</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </td>
+                <td className="px-6 py-3">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                      u.suspended ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {u.suspended ? 'SUSPENDED' : 'ACTIVE'}
+                  </span>
+                </td>
+                <td className="px-6 py-3 text-xs text-slate-600">
+                  {u.enrollments_count} enrollments · {u.courses_count} courses
+                </td>
+                <td className="px-6 py-3 text-right">
+                  <div className="inline-flex items-center gap-2">
+                    <input
+                      placeholder="Reason (optional)"
+                      value={reasons[u.id] ?? u.suspension_reason}
+                      onChange={(e) => setReasons({ ...reasons, [u.id]: e.target.value })}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs w-36"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setTimelineUserId(u.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <Clock className="h-3 w-3" /> Timeline
+                    </button>
+                    <button
+                      type="button"
+                      disabled={u.id === currentUserId}
+                      onClick={() => void handleToggleSuspend(u)}
+                      className={`px-3 py-1 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        u.suspended ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
+                      }`}
+                    >
+                      {u.suspended ? 'Restore' : 'Suspend'}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <UserTimelineDrawer userId={timelineUserId} onClose={() => setTimelineUserId(null)} />
+    </div>
+  );
+};

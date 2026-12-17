@@ -3,6 +3,11 @@ import { requireAuth, requireRole } from '../../middleware/auth.js';
 import auditRoutes from './audit.js';
 import approvalsRoutes from './approvals.js';
 import kycRoutes from './kyc.js';
+import usersRoutes from './users.js';
+import adminPromosRoutes from './promos.js';
+import refundsRoutes from './refunds.js';
+import feeTiersRoutes from './feeTiers.js';
+import adminPayoutsRoutes from './payouts.js';
 
 const router = Router();
 
@@ -13,7 +18,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-04',
+    version: 'pr-12',
     timestamp: new Date().toISOString(),
   });
 });
@@ -21,5 +26,10 @@ router.get('/health', (_req, res) => {
 router.use('/audit-logs', auditRoutes);
 router.use('/approvals', approvalsRoutes);
 router.use('/kyc', kycRoutes);
+router.use('/users', usersRoutes);
+router.use('/promos', adminPromosRoutes);
+router.use('/refunds', refundsRoutes);
+router.use('/fee-tiers', feeTiersRoutes);
+router.use('/payouts', adminPayoutsRoutes);
 
 export default router;

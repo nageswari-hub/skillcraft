@@ -101,3 +101,191 @@ export function updateInstructorKyc(
     body: JSON.stringify(payload),
   });
 }
+
+export interface ManagedUser {
+  id: number;
+  name: string;
+  email: string;
+  role: 'student' | 'instructor' | 'admin';
+  enrollments_count: number;
+  courses_count: number;
+  suspended: number;
+  suspension_reason: string;
+}
+
+export function fetchManagedUsers(): Promise<{ users: ManagedUser[] }> {
+  return apiFetch('/api/admin/users');
+}
+
+export function updateUserRoleStatus(
+  userId: number,
+  payload: { role?: 'student' | 'instructor' | 'admin'; suspended?: boolean; reason?: string }
+): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/users/${userId}/role-status`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface TimelineEvent {
+  type: string;
+  title: string;
+  detail: string;
+  timestamp: string;
+}
+
+export function fetchUserTimeline(userId: number): Promise<{
+  user: ManagedUser & { bio: string; created_at: string };
+  events: TimelineEvent[];
+}> {
+  return apiFetch(`/api/admin/users/${userId}/timeline`);
+}
+
+export interface PromoScopeRow {
+  promo_id: number;
+  code: string;
+  discount_type: 'percent' | 'fixed';
+  discount_value: number;
+  active: number;
+  scope_type: 'global' | 'course' | 'cohort';
+  scope_id: number;
+  course_title: string | null;
+  cohort_title: string | null;
+}
+
+export function fetchPromoScopes(): Promise<{ scopes: PromoScopeRow[] }> {
+  return apiFetch('/api/admin/promos/scopes');
+}
+
+export function updatePromoScope(
+  promoId: number,
+  scope_type: 'global' | 'course' | 'cohort',
+  scope_id: number
+): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/promos/${promoId}/scope`, {
+    method: 'PUT',
+    body: JSON.stringify({ scope_type, scope_id }),
+  });
+}
+
+export function generateBulkPromos(payload: {
+  prefix: string;
+  count: number;
+  discount_type: 'percent' | 'fixed';
+  discount_value: number;
+  max_uses: number;
+  expires_at: string;
+}): Promise<{ codes: string[]; csv: string }> {
+  return apiFetch('/api/admin/promos/bulk', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface PromoRedemption {
+  enrollment_id: number;
+  student_name: string;
+  student_email: string;
+  course_title: string;
+  cohort_title: string;
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  enrolled_at: string;
+}
+
+export function fetchPromoRedemptions(promoId: number): Promise<{
+  promo: { id: number; code: string; used_count: number; max_uses: number };
+  redemptions: PromoRedemption[];
+}> {
+  return apiFetch(`/api/admin/promos/${promoId}/redemptions`);
+}
+
+export interface RefundRecord {
+  id: number;
+  enrollment_id: number;
+  student_name: string;
+  student_email: string;
+  course_title: string;
+  cohort_title: string;
+  refund_cents: number;
+  instructor_clawback_cents: number;
+  platform_clawback_cents: number;
+  reason: string;
+  processed_by: string;
+  processed_at: string;
+}
+
+export interface RefundableEnrollment {
+  enrollment_id: number;
+  student_name: string;
+  course_title: string;
+  cohort_title: string;
+  net_cents: number;
+}
+
+export function fetchRefunds(): Promise<{
+  refunds: RefundRecord[];
+  refundable: RefundableEnrollment[];
+}> {
+  return apiFetch('/api/admin/refunds');
+}
+
+export function processRefund(payload: {
+  enrollment_id: number;
+  refund_dollars?: number;
+  reason: string;
+}): Promise<{ id: number }> {
+  return apiFetch('/api/admin/refunds', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface FeeTier {
+  id: number;
+  scope_type: 'default' | 'instructor' | 'course';
+  scope_id: number;
+  tier_name: string;
+  fee_percent: number;
+  updated_by: string;
+  updated_at: string;
+  instructor_name: string | null;
+  course_title: string | null;
+}
+
+export function fetchFeeTiers(): Promise<{ tiers: FeeTier[] }> {
+  return apiFetch('/api/admin/fee-tiers');
+}
+
+export function saveFeeTier(payload: {
+  scope_type: 'default' | 'instructor' | 'course';
+  scope_id: number;
+  tier_name: string;
+  fee_percent: number;
+}): Promise<{ ok: boolean }> {
+  return apiFetch('/api/admin/fee-tiers', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteFeeTier(id: number): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/fee-tiers/${id}`, { method: 'DELETE' });
+}
+
+export function batchPayPayouts(payoutIds: number[]): Promise<{ updated_count: number; csv: string }> {
+  return apiFetch('/api/admin/payouts/batch-pay', {
+    method: 'POST',
+    body: JSON.stringify({ payout_ids: payoutIds }),
+  });
+}
+
+export async function downloadPayoutsAchCsv(): Promise<string> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch('/api/admin/payouts/export.csv', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error('Failed to export ACH CSV');
+  return res.text();
+}

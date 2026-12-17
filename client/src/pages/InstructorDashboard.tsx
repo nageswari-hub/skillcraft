@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
+import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
+import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
-import { fetchInstructorHealth } from '../features/instructor/api';
+import { cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
   Plus,
@@ -12,11 +15,14 @@ import {
   Play,
   Square,
   Trash2,
+  ArrowUp,
+  ArrowDown,
   ExternalLink,
 } from 'lucide-react';
 import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
 
 interface Course {
+  is_draft: number;
   id: number;
   title: string;
   category: string;
@@ -120,6 +126,7 @@ interface Props {
 
 export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [tab, setTab] = useState<'builder' | 'sessions' | 'reviews' | 'payouts'>('builder');
+  const [batchCourse, setBatchCourse] = useState<number | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -229,6 +236,42 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     );
   }
 
+  const [copying, setCopying] = useState<number | null>(null);
+  const [editingDraft, setEditingDraft] = useState<number | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  const duplicateCourse = async (course: Course) => {
+    if (!window.confirm(`Duplicate "${course.title}" as a draft? Only the blueprint and modules will be copied. The draft may appear in the course catalog.`)) return;
+    setCopying(course.id);
+    try {
+      const copy = await cloneCourse(course.id);
+      setBanner({ type: 'ok', text: `Created draft "${copy.title}".` });
+      await loadAll();
+      setEditingDraft(copy.courseId);
+      requestAnimationFrame(() => document.getElementById(`course-${copy.courseId}`)?.scrollIntoView());
+    } catch (error) {
+      setBanner({ type: 'err', text: (error as Error).message });
+    } finally {
+      setCopying(null);
+    }
+  };
+
+  const saveDraft = async (event: React.FormEvent<HTMLFormElement>, id: number) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setSavingDraft(true);
+    try {
+      await updateDraft(id, String(data.get('title')), String(data.get('description')));
+      setEditingDraft(null);
+      setBanner({ type: 'ok', text: 'Draft changes saved.' });
+      await loadAll();
+    } catch (error) {
+      setBanner({ type: 'err', text: (error as Error).message });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -264,6 +307,30 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     } catch (err) {
       setBanner({ type: 'err', text: (err as Error).message });
     }
+  };
+
+  const [savingSchedule, setSavingSchedule] = useState<number | null>(null);
+  const [scheduleMessage, setScheduleMessage] = useState<{ id: number; error: boolean; text: string } | null>(null);
+
+  const changeSchedule = async (id: number, changes: { moduleIds?: number[]; shiftDays?: number }) => {
+    setSavingSchedule(id);
+    setScheduleMessage(null);
+    try {
+      await updateModuleSchedule(id, changes);
+      await loadAll();
+      setScheduleMessage({ id, error: false, text: changes.moduleIds ? 'Module order saved.' : 'Drip schedule shifted.' });
+    } catch (error) {
+      setScheduleMessage({ id, error: true, text: (error as Error).message });
+    } finally {
+      setSavingSchedule(null);
+    }
+  };
+
+  const moveModule = (course: Course, index: number, direction: number) => {
+    const moduleIds = course.modules.map(m => m.id);
+    const target = index + direction;
+    [moduleIds[index], moduleIds[target]] = [moduleIds[target], moduleIds[index]];
+    void changeSchedule(course.id, { moduleIds });
   };
 
   const handleDeleteModule = async (moduleId: number) => {
@@ -483,7 +550,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           </form>
 
           {courses.map((course) => (
-            <div key={course.id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div key={course.id} id={`course-${course.id}`} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-semibold text-indigo-600 uppercase">
@@ -496,11 +563,61 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 </span>
               </div>
 
-              {user?.role === 'instructor' && <SyllabusEditor courseId={course.id} />}
+              {user?.role === 'instructor' && (
+                <>
+                  <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+                    {course.is_draft === 1 && (
+                      <>
+                        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">Draft</span>
+                        <button type="button" disabled={savingDraft} className="text-indigo-700"
+                          onClick={() => setEditingDraft(course.id)}>Edit draft</button>
+                      </>
+                    )}
+                    <button type="button" disabled={copying !== null || savingDraft}
+                      onClick={() => duplicateCourse(course)}
+                      className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
+                      {copying === course.id ? 'Duplicating...' : 'Duplicate Course Blueprint'}
+                    </button>
+                  </div>
+                  {course.is_draft === 1 && editingDraft === course.id && (
+                    <form onSubmit={event => saveDraft(event, course.id)} className="space-y-3 rounded-xl bg-slate-50 p-4 text-sm">
+                      <label className="block font-medium">Course title
+                        <input name="title" required minLength={3} defaultValue={course.title}
+                          className="mt-1 w-full rounded-lg border border-slate-200 p-2" />
+                      </label>
+                      <label className="block font-medium">Description
+                        <textarea name="description" required minLength={10} defaultValue={course.description}
+                          className="mt-1 w-full rounded-lg border border-slate-200 p-2" />
+                      </label>
+                      <button disabled={savingDraft} className="mr-3 rounded-lg bg-indigo-600 px-3 py-2 text-white">
+                        {savingDraft ? 'Saving...' : 'Save draft'}
+                      </button>
+                      <button type="button" disabled={savingDraft} onClick={() => setEditingDraft(null)}>Cancel</button>
+                    </form>
+                  )}
+                  <SyllabusEditor courseId={course.id} />
+                </>
+              )}
 
               {/* Recurring Cohorts */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
-                <div className="text-xs font-bold uppercase text-slate-500">Recurring Cohorts</div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold uppercase text-slate-500">Recurring Cohorts</div>
+                  {user?.role === 'instructor' && (
+                    <button type="button" onClick={() => setBatchCourse(course.id)}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
+                      Generate Recurring Cohorts
+                    </button>
+                  )}
+                </div>
+                {batchCourse === course.id && (
+                  <BatchGenerator courses={courses} initialCourse={course.id} onClose={() => setBatchCourse(null)}
+                    onCreated={count => {
+                      setBatchCourse(null);
+                      setBanner({ type: 'ok', text: `Created ${count} recurring cohort${count === 1 ? '' : 's'}.` });
+                      void loadAll();
+                    }} />
+                )}
                 <div className="grid md:grid-cols-3 gap-2.5">
                   {course.cohorts.map((ch) => (
                     <div key={ch.id} className="bg-white rounded-xl border border-slate-200 p-3 text-xs">
@@ -575,15 +692,43 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     + Add Cohort
                   </button>
                 </div>
+                {user?.role === 'instructor' && <WaitlistPanel cohorts={course.cohorts} onAdmitted={loadAll} />}
+                {user?.role === 'instructor' && <DripTimeline cohorts={course.cohorts} modules={course.modules} />}
               </div>
 
               {/* Drip Modules */}
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase text-slate-500">Drip Schedule Modules</div>
+                {user?.role === 'instructor' && course.modules.length > 0 && (
+                  <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={event => {
+                    event.preventDefault();
+                    const shiftDays = Number(new FormData(event.currentTarget).get('shiftDays'));
+                    if (!shiftDays) {
+                      setScheduleMessage({ id: course.id, error: true, text: 'Enter a positive or negative number of days.' });
+                      return;
+                    }
+                    void changeSchedule(course.id, { shiftDays });
+                  }}>
+                    <label className="text-slate-600">
+                      Shift all modules by
+                      <input name="shiftDays" type="number" required step="1" min="-180" max="180"
+                        placeholder="+/-" className="mx-2 w-20 rounded-lg border border-slate-200 p-2" />
+                      days
+                    </label>
+                    <button disabled={savingSchedule !== null}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50">Apply shift</button>
+                    {savingSchedule === course.id && <span role="status">Saving...</span>}
+                    {scheduleMessage?.id === course.id && (
+                      <span role="status" className={scheduleMessage.error ? 'text-red-700' : 'text-emerald-700'}>
+                        {scheduleMessage.text}
+                      </span>
+                    )}
+                  </form>
+                )}
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
-                  {course.modules.map((m) => (
+                  {course.modules.map((m, index) => (
                     <div key={m.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
-                      <div>
+                      <div className="flex-1">
                         <span className="font-mono text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mr-2">
                           Day +{m.unlock_day}
                         </span>
@@ -592,7 +737,21 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                           ({m.lesson_type} · {m.duration_min}m)
                         </span>
                       </div>
+                      {user?.role === 'instructor' && (
+                        <div className="flex text-indigo-700">
+                          <button type="button" aria-label={`Move ${m.title} up`} className="p-1.5 disabled:opacity-25"
+                            disabled={index === 0 || savingSchedule !== null} onClick={() => moveModule(course, index, -1)}>
+                            <ArrowUp className="h-4 w-4" />
+                          </button>
+                          <button type="button" aria-label={`Move ${m.title} down`} className="p-1.5 disabled:opacity-25"
+                            disabled={index === course.modules.length - 1 || savingSchedule !== null}
+                            onClick={() => moveModule(course, index, 1)}>
+                            <ArrowDown className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
                       <button
+                        disabled={savingSchedule !== null}
                         onClick={() => handleDeleteModule(m.id)}
                         className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
                         title="Delete module"

@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
+import waitlistRoutes from './waitlist.js';
+import batchRoutes from './batch.js';
+import cloneRoutes from './clone.js';
 import { type AuthRequest, requireAuth, requireRole } from '../../middleware/auth.js';
+
+import dripPreviewRoutes from './dripPreview.js';
+import reorderRoutes from './reorder.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('instructor'));
@@ -57,5 +63,11 @@ router.route('/courses/:id/meta')
     `).get(Number(req.params.id), syllabus, learning_outcomes, prerequisites);
     res.json(row);
   });
+
+router.use(waitlistRoutes);
+router.use(batchRoutes);
+router.use(cloneRoutes);
+router.use(reorderRoutes);
+router.use(dripPreviewRoutes);
 
 export default router;
