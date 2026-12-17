@@ -167,3 +167,17 @@ export function updatePromoScope(
     body: JSON.stringify({ scope_type, scope_id }),
   });
 }
+
+export function generateBulkPromos(payload: {
+  prefix: string;
+  count: number;
+  discount_type: 'percent' | 'fixed';
+  discount_value: number;
+  max_uses: number;
+  expires_at: string;
+}): Promise<{ codes: string[]; csv: string }> {
+  return apiFetch('/api/admin/promos/bulk', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
