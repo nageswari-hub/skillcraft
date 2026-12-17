@@ -22,6 +22,26 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_instructor_announcements_cohort
       ON instructor_announcements(cohort_id, pinned DESC, created_at DESC, id DESC);
 
+    CREATE TABLE IF NOT EXISTS instructor_rubrics (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      criteria TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      weight REAL NOT NULL CHECK(weight > 0 AND weight <= 100),
+      max_pts REAL NOT NULL CHECK(max_pts > 0)
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_rubrics_assignment ON instructor_rubrics(assignment_id);
+
+    CREATE TABLE IF NOT EXISTS instructor_session_resources (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      resource_type TEXT NOT NULL CHECK(resource_type IN ('recording', 'slides')),
+      url TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_resources_session
+      ON instructor_session_resources(session_id);
     CREATE TABLE IF NOT EXISTS instructor_attendance_overrides (
       session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
       student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

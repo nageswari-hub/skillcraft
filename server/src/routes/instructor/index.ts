@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
 import announcementRoutes from './announcements.js';
+import rubricRoutes from './rubrics.js';
+import resourceRoutes from './resources.js';
 import atRiskRoutes from './atRisk.js';
 import attendanceRoutes from './attendance.js';
 import qaRoutes from './qa.js';
@@ -73,6 +75,8 @@ router.route('/courses/:id/meta')
   });
 
 router.use(announcementRoutes);
+router.use(rubricRoutes);
+router.use(resourceRoutes);
 router.use(atRiskRoutes);
 router.use(attendanceRoutes);
 router.use(qaRoutes);

@@ -1,3 +1,4 @@
+
 import express from 'express';
 import cors from 'cors';
 import { initDatabase } from './db.js';
@@ -9,6 +10,7 @@ import certificatesRoutes from './routes/certificates.js';
 import promosRoutes from './routes/promos.js';
 import payoutsRoutes from './routes/payouts.js';
 import analyticsRoutes from './routes/analytics.js';
+import analyticsV2Routes from './routes/analytics-v2/index.js';
 import instructorRoutes from './routes/instructor/index.js';
 import adminRoutes from './routes/admin/index.js';
 import studentRoutes from './routes/student/index.js';
@@ -33,6 +35,7 @@ app.use('/api/certificates', certificatesRoutes);
 app.use('/api/promos', promosRoutes);
 app.use('/api/payouts', payoutsRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/analytics/v2', analyticsV2Routes);
 app.use('/api/instructor', instructorRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/student', studentRoutes);

@@ -91,6 +91,35 @@ export function admitStudent(id: number, studentId: number, confirmedCapacity?: 
   });
 }
 
+export interface ResourceInput {
+  title: string;
+  resource_type: 'recording' | 'slides';
+  url: string;
+}
+
+export interface SessionResource extends ResourceInput {
+  id: number;
+  session_id: number;
+  created_at: string;
+}
+
+const resourcePath = (sessionId: number) => `/api/instructor/sessions/${sessionId}/resources`;
+
+export function fetchResources(sessionId: number, signal: AbortSignal) {
+  return apiFetch<{ resources: SessionResource[] }>(resourcePath(sessionId), { signal });
+}
+
+export function saveResource(sessionId: number, input: ResourceInput, id?: number) {
+  return apiFetch<{ resource: SessionResource }>(resourcePath(sessionId) + (id ? `/${id}` : ''), {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteResource(sessionId: number, id: number) {
+  return apiFetch(resourcePath(sessionId) + `/${id}`, { method: 'DELETE' });
+}
+
 export function rotateCheckinCode(sessionId: number) {
   return apiFetch<{ checkin_code: string; checkin_rotated_at: string }>(
     `/api/instructor/sessions/${sessionId}/rotate-code`,
