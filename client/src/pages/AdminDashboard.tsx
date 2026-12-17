@@ -15,6 +15,7 @@ import { FeeTiersPanel } from '../features/admin/FeeTiersPanel';
 import { PayoutRequestsTable } from '../features/admin/PayoutRequestsTable';
 import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedgerPanel';
 import { CertBrandingPanel } from '../features/admin/CertBrandingPanel';
+import { CertRegistryPanel } from '../features/admin/CertRegistryPanel';
 
 interface PromoCode {
   id: number;
@@ -460,54 +461,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {tab === 'certs' && (
         <div className="space-y-4">
           <CertBrandingPanel />
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-6 py-3">Cert ID</th>
-                <th className="px-6 py-3">Student</th>
-                <th className="px-6 py-3">Course & Cohort</th>
-                <th className="px-6 py-3">Score</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {certs.map((c) => (
-                <tr key={c.cert_code}>
-                  <td className="px-6 py-3 font-mono font-bold text-indigo-700">
-                    <Link to={`/verify/${c.cert_code}`} className="inline-flex items-center gap-1 hover:underline">
-                      {c.cert_code} <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </td>
-                  <td className="px-6 py-3 font-semibold">{c.student_name}</td>
-                  <td className="px-6 py-3 text-slate-600">
-                    {c.course_title} · {c.cohort_title}
-                  </td>
-                  <td className="px-6 py-3">{c.completion_score}/100</td>
-                  <td className="px-6 py-3">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
-                        c.status === 'valid' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                      }`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-3 text-right">
-                    <button
-                      onClick={() => handleToggleCertStatus(c.cert_code, c.status === 'valid' ? 'revoked' : 'valid')}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      {c.status === 'valid' ? 'Revoke' : 'Reinstate'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          <CertRegistryPanel certs={certs} onUpdated={loadAll} />
         </div>
       )}
 

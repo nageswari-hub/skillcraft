@@ -370,3 +370,27 @@ export function saveCertBranding(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface CertEvent {
+  id: number;
+  cert_code: string;
+  action: 'revoked' | 'reinstated';
+  reason: string;
+  actor_name: string;
+  created_at: string;
+}
+
+export function fetchCertEvents(): Promise<{ events: CertEvent[] }> {
+  return apiFetch('/api/admin/certs/events');
+}
+
+export function updateCertStatusWithReason(
+  certCode: string,
+  status: 'valid' | 'revoked',
+  reason: string
+): Promise<{ ok: boolean; status: string }> {
+  return apiFetch(`/api/admin/certs/${encodeURIComponent(certCode)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, reason }),
+  });
+}
