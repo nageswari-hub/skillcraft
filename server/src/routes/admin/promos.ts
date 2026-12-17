@@ -85,4 +85,51 @@ router.post('/validate-scope', (req, res) => {
   res.json({ eligible: ok, scope_type: 'course', reason: ok ? undefined : 'Code restricted to another course' });
 });
 
+router.post('/bulk', (req: AuthRequest, res) => {
+  const prefix = (typeof req.body?.prefix === 'string' ? req.body.prefix : 'CRAFT')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 10) || 'CRAFT';
+  const count = Math.min(50, Math.max(1, Number(req.body?.count ?? 5)));
+  const discountType = req.body?.discount_type === 'fixed' ? 'fixed' : 'percent';
+  const rawVal = Math.max(1, Number(req.body?.discount_value ?? 20));
+  const valueToStore = discountType === 'fixed' ? rawVal * 100 : Math.min(100, rawVal);
+  const maxUses = Math.max(1, Number(req.body?.max_uses ?? 1));
+  const expiresAt = typeof req.body?.expires_at === 'string' && req.body.expires_at ? req.body.expires_at : '2027-06-01';
+
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const insert = db.prepare(
+    'INSERT OR IGNORE INTO promo_codes (code, discount_type, discount_value, max_uses, active, expires_at) VALUES (?, ?, ?, ?, 1, ?)'
+  );
+
+  const created: string[] = [];
+  let attempts = 0;
+  while (created.length < count && attempts < count * 5) {
+    attempts++;
+    let suffix = '';
+    for (let i = 0; i < 4; i++) suffix += chars[Math.floor(Math.random() * chars.length)];
+    const code = `${prefix}-${suffix}`;
+    const info = insert.run(code, discountType, valueToStore, maxUses, expiresAt);
+    if (Number(info.changes) > 0) created.push(code);
+  }
+
+  logAdminAction({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'PROMO_BULK_GENERATED',
+    targetType: 'promo_code',
+    targetId: prefix,
+    details: { count: created.length, discount_type: discountType, discount_value: valueToStore },
+  });
+
+  const csv = [
+    'code,discount_type,discount_value,max_uses,expires_at',
+    ...created.map((c) => `${c},${discountType},${valueToStore},${maxUses},${expiresAt}`),
+  ].join('\n');
+
+  res.status(201).json({ codes: created, csv });
+});
+
 export default router;

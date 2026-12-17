@@ -8,6 +8,7 @@ import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
 import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
 import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
 import { PromoScopeManager } from '../features/admin/PromoScopeManager';
+import { BulkPromoGenerator } from '../features/admin/BulkPromoGenerator';
 
 interface PromoCode {
   id: number;
@@ -456,6 +457,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
             </table>
           </div>
           <PromoScopeManager courses={courses} />
+          <BulkPromoGenerator onCreated={loadAll} />
         </div>
       )}
 
