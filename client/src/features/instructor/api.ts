@@ -1,4 +1,4 @@
-import { apiFetch } from '../../lib/api';
+import { apiFetch, getStoredAuth } from '../../lib/api';
 
 export function updateModuleSchedule(courseId: number, changes: { moduleIds?: number[]; shiftDays?: number }) {
   return apiFetch<{ ok: boolean }>(`/api/instructor/courses/${courseId}/reorder`, {
@@ -145,4 +145,23 @@ export function moderateQuestion(id: number, questionId: number, change: { pinne
   return apiFetch<{ questionId: number; pinned: boolean; answered: boolean }>(
     `/api/instructor/sessions/${id}/qa`, { method: 'PATCH', body: JSON.stringify({ questionId, ...change }) }
   );
+}
+
+export async function downloadAttendance(sessionId: number) {
+  const { token } = getStoredAuth();
+  if (!token) throw new Error('Sign in to download attendance.');
+  const response = await fetch(`/api/instructor/sessions/${sessionId}/export.csv`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok || !response.headers.get('content-type')?.includes('text/csv')) {
+    throw new Error('Could not export attendance. Please retry.');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `attendance-${sessionId}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
