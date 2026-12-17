@@ -132,4 +132,31 @@ router.post('/bulk', (req: AuthRequest, res) => {
   res.status(201).json({ codes: created, csv });
 });
 
+router.get('/:id/redemptions', (req, res) => {
+  const promoId = Number(req.params.id);
+  const promo = db.prepare('SELECT * FROM promo_codes WHERE id = ?').get(promoId) as
+    | { id: number; code: string; discount_type: string; discount_value: number; used_count: number; max_uses: number }
+    | undefined;
+  if (!promo) {
+    res.status(404).json({ error: 'Promo code not found' });
+    return;
+  }
+
+  const redemptions = db
+    .prepare(
+      `SELECT e.id as enrollment_id, e.gross_cents, e.discount_cents, e.net_cents, e.enrolled_at,
+              u.name as student_name, u.email as student_email,
+              ch.title as cohort_title, c.title as course_title
+       FROM enrollments e
+       JOIN users u ON u.id = e.student_id
+       JOIN cohorts ch ON ch.id = e.cohort_id
+       JOIN courses c ON c.id = ch.course_id
+       WHERE e.promo_code = ?
+       ORDER BY e.enrolled_at DESC`
+    )
+    .all(promo.code);
+
+  res.json({ promo, redemptions });
+});
+
 export default router;

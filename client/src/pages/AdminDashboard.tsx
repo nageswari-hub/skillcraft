@@ -9,6 +9,7 @@ import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
 import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
 import { PromoScopeManager } from '../features/admin/PromoScopeManager';
 import { BulkPromoGenerator } from '../features/admin/BulkPromoGenerator';
+import { PromoRedemptionsDrawer } from '../features/admin/PromoRedemptionsDrawer';
 
 interface PromoCode {
   id: number;
@@ -89,6 +90,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [certs, setCerts] = useState<CertificateRow[]>([]);
   const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [redemptionPromoId, setRedemptionPromoId] = useState<number | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [newPromo, setNewPromo] = useState({
@@ -443,7 +445,13 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                         {p.active ? 'ACTIVE' : 'PAUSED'}
                       </span>
                     </td>
-                    <td className="px-6 py-3 text-right">
+                    <td className="px-6 py-3 text-right space-x-2">
+                      <button
+                        onClick={() => setRedemptionPromoId(p.id)}
+                        className="px-3 py-1 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold cursor-pointer"
+                      >
+                        Redemptions
+                      </button>
                       <button
                         onClick={() => handleTogglePromo(p.id)}
                         className="px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
@@ -558,6 +566,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
       {/* TAB 6: Immutable Audit Trail */}
       {tab === 'audit' && <AuditLogsTab />}
+      <PromoRedemptionsDrawer promoId={redemptionPromoId} onClose={() => setRedemptionPromoId(null)} />
     </div>
   );
 };
