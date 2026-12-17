@@ -4,6 +4,7 @@ import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, External
 import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
 import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
+import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
 
 interface PromoCode {
   id: number;
@@ -457,6 +458,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {/* TAB 3: Cohort Governance */}
       {tab === 'cohorts' && (
         <div className="space-y-4">
+          <CourseApprovalsPanel />
           {courses.map((crs) => (
             <div key={crs.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <div className="font-bold text-slate-900">
