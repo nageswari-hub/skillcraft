@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import { runAdminMigrations } from './migrations/m3_admin.js';
+import { runStudentMigrations } from './migrations/m1_student.js';
 
 const dataDir = path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
@@ -189,6 +190,7 @@ export function initDatabase(): void {
   `);
 
   runAdminMigrations(db);
+  runStudentMigrations(db);
   seedIfEmpty();
 }
 

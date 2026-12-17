@@ -16,6 +16,8 @@ import {
   Calendar,
 } from 'lucide-react';
 import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
+import { StudentHealthBadge } from '../features/student/StudentHealthBadge';
+import { StudentTabShell } from '../features/student/StudentTabShell';
 
 interface DripModule {
   id: number;
@@ -331,7 +333,10 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student Learning Dashboard</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student Learning Dashboard</h1>
+            <StudentHealthBadge />
+          </div>
           <p className="text-sm text-slate-600">
             Track your drip curriculum, check into live workshops, peer-review projects, and download verified credentials.
           </p>
@@ -388,31 +393,17 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       </div>
 
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {[
+      <StudentTabShell
+        tabs={[
           { id: 'cohorts', label: 'My Cohorts & Drip Schedule', icon: BookOpen },
           { id: 'sessions', label: `Live Check-In (${sessions.length})`, icon: Radio },
           { id: 'assignments', label: `Assignments & Peer Review (${assignments.length})`, icon: FileText },
           { id: 'certificates', label: `Certificates (${certificates.length})`, icon: Award },
           { id: 'catalog', label: 'Cohort Catalog & Promos', icon: Tag },
-        ].map((t) => {
-          const Icon = t.icon;
-          return (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id as typeof tab)}
-              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-                tab === t.id
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+        ]}
+        activeTab={tab}
+        onTabChange={setTab}
+      >
 
       {loading ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500">
@@ -1063,6 +1054,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           </div>
         </div>
       )}
+      </StudentTabShell>
     </div>
   );
 };
