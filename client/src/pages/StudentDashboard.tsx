@@ -1,0 +1,1068 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BookOpen,
+  CheckCircle2,
+  Lock,
+  Radio,
+  FileText,
+  Award,
+  Tag,
+  Download,
+  ExternalLink,
+  MessageSquarePlus,
+  ShoppingBag,
+  Sparkles,
+  Calendar,
+} from 'lucide-react';
+import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
+
+interface DripModule {
+  id: number;
+  sort_order: number;
+  title: string;
+  lesson_type: string;
+  duration_min: number;
+  unlock_day: number;
+  unlock_date: string;
+  unlocked: boolean;
+  completed: boolean;
+  summary: string;
+}
+
+interface Enrollment {
+  id: number;
+  cohort_id: number;
+  cohort_title: string;
+  cohort_number: number;
+  course_title: string;
+  category: string;
+  level: string;
+  thumbnail_color: string;
+  instructor_name: string;
+  start_date: string;
+  end_date: string;
+  schedule_label: string;
+  cohort_status: string;
+  progress_pct: number;
+  completed_count: number;
+  total_modules: number;
+  unlocked_count: number;
+  cert_code: string | null;
+  modules: DripModule[];
+}
+
+interface LiveSession {
+  id: number;
+  cohort_id: number;
+  title: string;
+  cohort_title: string;
+  course_title: string;
+  scheduled_at: string;
+  duration_min: number;
+  meeting_url: string;
+  status: 'scheduled' | 'live' | 'completed';
+  is_checked_in: number;
+  attended_count: number;
+  enrolled_count: number;
+}
+
+interface PeerReview {
+  id: number;
+  reviewer_id: number;
+  reviewer_name: string;
+  rating: number;
+  score: number;
+  feedback: string;
+}
+
+interface Submission {
+  id: number;
+  student_id: number;
+  student_name: string;
+  submission_url: string;
+  notes: string;
+  instructor_score: number | null;
+  instructor_feedback: string;
+  status: string;
+  peer_reviews: PeerReview[];
+}
+
+interface Assignment {
+  id: number;
+  cohort_title: string;
+  course_title: string;
+  title: string;
+  description: string;
+  due_date: string;
+  max_score: number;
+  peer_reviews_required: number;
+  my_submission: Submission | null;
+  submissions: Submission[];
+}
+
+interface Certificate {
+  cert_code: string;
+  course_title: string;
+  cohort_title: string;
+  student_name: string;
+  instructor_name: string;
+  completion_score: number;
+  attendance_rate: number;
+  issued_at: string;
+  status: string;
+}
+
+interface CatalogCourse {
+  id: number;
+  title: string;
+  category: string;
+  level: string;
+  description: string;
+  instructor_name: string;
+  thumbnail_color: string;
+  cohorts: Array<{
+    id: number;
+    cohort_number: number;
+    title: string;
+    start_date: string;
+    end_date: string;
+    price_cents: number;
+    capacity: number;
+    enrolled_count: number;
+    status: string;
+    schedule_label: string;
+    is_enrolled: boolean;
+  }>;
+  modules: Array<{ id: number; title: string; unlock_day: number; lesson_type: string }>;
+}
+
+interface Props {
+  user: User | null;
+  onSwitchRole: (role: 'student' | 'instructor' | 'admin') => Promise<void>;
+}
+
+export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
+  const [tab, setTab] = useState<'cohorts' | 'sessions' | 'assignments' | 'certificates' | 'catalog'>('cohorts');
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [sessions, setSessions] = useState<LiveSession[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [catalog, setCatalog] = useState<CatalogCourse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Check-in inputs keyed by session id
+  const [checkinCodes, setCheckinCodes] = useState<Record<number, string>>({});
+  // Assignment submission state
+  const [submitForm, setSubmitForm] = useState<Record<number, { url: string; notes: string }>>({});
+  // Peer review state keyed by submission id
+  const [peerForm, setPeerForm] = useState<Record<number, { rating: number; score: number; feedback: string }>>({});
+  // Checkout promo modal state
+  const [checkoutCohort, setCheckoutCohort] = useState<{
+    id: number;
+    courseTitle: string;
+    cohortTitle: string;
+    priceCents: number;
+  } | null>(null);
+  const [promoCode, setPromoCode] = useState('');
+  const [promoPreview, setPromoPreview] = useState<{
+    valid: boolean;
+    discount_cents: number;
+    final_cents: number;
+    code: string;
+  } | null>(null);
+
+  const loadAll = async () => {
+    setLoading(true);
+    try {
+      const [enrRes, sesRes, asgRes, certRes, catRes] = await Promise.all([
+        apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
+        apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
+        apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
+        apiFetch<{ certificates: Certificate[] }>('/api/certificates'),
+        apiFetch<{ courses: CatalogCourse[] }>('/api/courses'),
+      ]);
+      setEnrollments(enrRes.enrollments);
+      setSessions(sesRes.sessions);
+      setAssignments(asgRes.assignments);
+      setCertificates(certRes.certificates);
+      setCatalog(catRes.courses);
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user) void loadAll();
+  }, [user?.id]);
+
+  if (!user) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+        <h2 className="text-xl font-bold mb-2">Student Dashboard</h2>
+        <p className="text-slate-600 mb-4">Sign in as a demo student to explore cohorts, drip schedules, and check-ins.</p>
+        <button
+          onClick={() => onSwitchRole('student')}
+          className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-semibold cursor-pointer"
+        >
+          Enter Student Demo
+        </button>
+      </div>
+    );
+  }
+
+  const toggleModule = async (enrollmentId: number, moduleId: number) => {
+    try {
+      await apiFetch(`/api/courses/enrollments/${enrollmentId}/modules/${moduleId}/toggle`, { method: 'POST' });
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleCheckin = async (sessionId: number) => {
+    const code = checkinCodes[sessionId] || '';
+    try {
+      const res = await apiFetch<{ message: string }>(`/api/sessions/${sessionId}/checkin`, {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      });
+      setBanner({ type: 'ok', text: res.message });
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleAssignmentSubmit = async (assignmentId: number) => {
+    const form = submitForm[assignmentId];
+    if (!form?.url) {
+      setBanner({ type: 'err', text: 'Please enter a GitHub or live project URL' });
+      return;
+    }
+    try {
+      await apiFetch(`/api/assignments/${assignmentId}/submit`, {
+        method: 'POST',
+        body: JSON.stringify({ submission_url: form.url, notes: form.notes || '' }),
+      });
+      setBanner({ type: 'ok', text: 'Assignment submitted for instructor & peer review!' });
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handlePeerReview = async (submissionId: number) => {
+    const form = peerForm[submissionId];
+    if (!form?.feedback) {
+      setBanner({ type: 'err', text: 'Please write constructive peer review feedback' });
+      return;
+    }
+    try {
+      await apiFetch(`/api/assignments/submissions/${submissionId}/peer-review`, {
+        method: 'POST',
+        body: JSON.stringify({ rating: form.rating || 5, score: form.score || 90, feedback: form.feedback }),
+      });
+      setBanner({ type: 'ok', text: 'Peer review recorded!' });
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleClaimCertificate = async (enrollmentId: number) => {
+    try {
+      const res = await apiFetch<{ certificate: Certificate }>('/api/certificates/issue', {
+        method: 'POST',
+        body: JSON.stringify({ enrollment_id: enrollmentId }),
+      });
+      setBanner({ type: 'ok', text: `Certificate issued: ${res.certificate.cert_code}` });
+      setTab('certificates');
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleValidatePromo = async () => {
+    if (!checkoutCohort) return;
+    try {
+      const res = await apiFetch<{
+        valid: boolean;
+        code: string;
+        discount_cents: number;
+        final_cents: number;
+      }>('/api/promos/validate', {
+        method: 'POST',
+        body: JSON.stringify({ code: promoCode, price_cents: checkoutCohort.priceCents }),
+      });
+      setPromoPreview(res);
+      setBanner({ type: 'ok', text: `Promo ${res.code} applied!` });
+    } catch (e) {
+      setPromoPreview(null);
+      setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleEnroll = async () => {
+    if (!checkoutCohort) return;
+    try {
+      await apiFetch(`/api/courses/cohorts/${checkoutCohort.id}/enroll`, {
+        method: 'POST',
+        body: JSON.stringify({ promoCode: promoPreview?.code || promoCode || undefined }),
+      });
+      setBanner({ type: 'ok', text: `Enrolled in ${checkoutCohort.cohortTitle}!` });
+      setCheckoutCohort(null);
+      setPromoCode('');
+      setPromoPreview(null);
+      setTab('cohorts');
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const liveSessionsCount = sessions.filter((s) => s.status === 'live').length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Student Learning Dashboard</h1>
+          <p className="text-sm text-slate-600">
+            Track your drip curriculum, check into live workshops, peer-review projects, and download verified credentials.
+          </p>
+        </div>
+        <button
+          onClick={() => setTab('catalog')}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+        >
+          <ShoppingBag className="h-4 w-4" />
+          Browse & Enroll Cohorts
+        </button>
+      </div>
+
+      {banner && (
+        <div
+          className={`px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-between ${
+            banner.type === 'ok'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-rose-50 text-rose-800 border border-rose-200'
+          }`}
+        >
+          <span>{banner.text}</span>
+          <button onClick={() => setBanner(null)} className="text-xs underline ml-4 cursor-pointer">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Enrolled Cohorts</div>
+          <div className="text-2xl font-bold mt-1">{enrollments.length}</div>
+          <div className="text-xs text-slate-500 mt-1">Active & completed tracks</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Live Workshops Now</div>
+          <div className="text-2xl font-bold mt-1 text-rose-600 flex items-center gap-2">
+            {liveSessionsCount}
+            {liveSessionsCount > 0 && <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-ping" />}
+          </div>
+          <div className="text-xs text-slate-500 mt-1">Use code LIVE26 in Check-In</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Assignments</div>
+          <div className="text-2xl font-bold mt-1">{assignments.length}</div>
+          <div className="text-xs text-slate-500 mt-1">Peer + Instructor graded</div>
+        </div>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4">
+          <div className="text-xs font-semibold text-slate-500 uppercase">Verified Certificates</div>
+          <div className="text-2xl font-bold mt-1 text-emerald-600">{certificates.length}</div>
+          <div className="text-xs text-slate-500 mt-1">QR + PDF verifiable</div>
+        </div>
+      </div>
+
+      {/* Sub-navigation Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        {[
+          { id: 'cohorts', label: 'My Cohorts & Drip Schedule', icon: BookOpen },
+          { id: 'sessions', label: `Live Check-In (${sessions.length})`, icon: Radio },
+          { id: 'assignments', label: `Assignments & Peer Review (${assignments.length})`, icon: FileText },
+          { id: 'certificates', label: `Certificates (${certificates.length})`, icon: Award },
+          { id: 'catalog', label: 'Cohort Catalog & Promos', icon: Tag },
+        ].map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id as typeof tab)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+                tab === t.id
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {loading ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500">
+          Loading student workspace...
+        </div>
+      ) : (
+        <>
+          {/* TAB 1: Cohorts & Drip Schedule */}
+          {tab === 'cohorts' && (
+            <div className="space-y-6">
+              {enrollments.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
+                  <p className="text-slate-600 mb-3">You are not enrolled in any cohort yet.</p>
+                  <button
+                    onClick={() => setTab('catalog')}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
+                  >
+                    Explore Cohort Catalog
+                  </button>
+                </div>
+              ) : (
+                enrollments.map((enr) => (
+                  <div key={enr.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                    <div
+                      className="p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-4"
+                      style={{ background: `linear-gradient(135deg, ${enr.thumbnail_color}, #0f172a)` }}
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/80 mb-1">
+                          <span>{enr.category}</span>
+                          <span>·</span>
+                          <span>{enr.cohort_title}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-white/20 text-white">{enr.cohort_status}</span>
+                        </div>
+                        <h2 className="text-xl font-bold">{enr.course_title}</h2>
+                        <div className="text-xs text-white/85 mt-1 flex flex-wrap gap-3">
+                          <span>Instructor: {enr.instructor_name}</span>
+                          <span>·</span>
+                          <span>{enr.schedule_label}</span>
+                          <span>·</span>
+                          <span>
+                            {formatDate(enr.start_date)} – {formatDate(enr.end_date)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="bg-white/10 backdrop-blur rounded-xl p-3.5 min-w-[200px]">
+                        <div className="flex justify-between text-xs font-semibold mb-1.5">
+                          <span>Drip Progress</span>
+                          <span>{enr.progress_pct}%</span>
+                        </div>
+                        <div className="h-2 bg-white/20 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-400 rounded-full transition-all"
+                            style={{ width: `${enr.progress_pct}%` }}
+                          />
+                        </div>
+                        <div className="text-[11px] text-white/80 mt-1.5">
+                          {enr.completed_count}/{enr.total_modules} modules done · {enr.unlocked_count} unlocked
+                        </div>
+                        {!enr.cert_code && enr.progress_pct >= 50 && (
+                          <button
+                            onClick={() => handleClaimCertificate(enr.id)}
+                            className="mt-2.5 w-full py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+                          >
+                            Claim Verified Certificate
+                          </button>
+                        )}
+                        {enr.cert_code && (
+                          <Link
+                            to={`/verify/${enr.cert_code}`}
+                            className="mt-2.5 block text-center w-full py-1.5 rounded-lg bg-white text-slate-900 text-xs font-bold"
+                          >
+                            View Cert ({enr.cert_code})
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-6">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
+                        Drip Curriculum Schedule
+                      </h3>
+                      <div className="divide-y divide-slate-100">
+                        {enr.modules.map((m) => (
+                          <div
+                            key={m.id}
+                            className={`py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                              !m.unlocked ? 'opacity-60' : ''
+                            }`}
+                          >
+                            <div className="flex items-start gap-3">
+                              <button
+                                disabled={!m.unlocked}
+                                onClick={() => toggleModule(enr.id, m.id)}
+                                className={`mt-0.5 h-6 w-6 rounded-full flex items-center justify-center shrink-0 transition ${
+                                  !m.unlocked
+                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : m.completed
+                                      ? 'bg-emerald-600 text-white cursor-pointer'
+                                      : 'border-2 border-slate-300 hover:border-indigo-600 text-transparent cursor-pointer'
+                                }`}
+                                title={m.unlocked ? 'Toggle module completion' : `Locked until ${m.unlock_date}`}
+                              >
+                                {!m.unlocked ? <Lock className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-4 w-4" />}
+                              </button>
+                              <div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-semibold text-sm text-slate-900">{m.title}</span>
+                                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 capitalize font-medium">
+                                    {m.lesson_type} · {m.duration_min}m
+                                  </span>
+                                </div>
+                                <p className="text-xs text-slate-500 mt-0.5">{m.summary}</p>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 text-xs">
+                              {m.unlocked ? (
+                                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
+                                  Unlocked (Day {m.unlock_day})
+                                </span>
+                              ) : (
+                                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold flex items-center gap-1">
+                                  <Calendar className="h-3 w-3" />
+                                  Unlocks {formatDate(m.unlock_date)} (Day {m.unlock_day})
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: Live Sessions & Check-In */}
+          {tab === 'sessions' && (
+            <div className="grid gap-4">
+              {sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className={`bg-white rounded-2xl border p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                    s.status === 'live' ? 'border-rose-300 ring-2 ring-rose-100' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {s.status === 'live' && (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white">
+                          <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                          LIVE NOW
+                        </span>
+                      )}
+                      {s.status === 'scheduled' && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700">
+                          Upcoming
+                        </span>
+                      )}
+                      {s.status === 'completed' && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">
+                          Completed
+                        </span>
+                      )}
+                      <span className="text-xs font-medium text-slate-500">
+                        {s.course_title} · {s.cohort_title}
+                      </span>
+                    </div>
+                    <h3 className="text-lg font-bold text-slate-900">{s.title}</h3>
+                    <div className="text-xs text-slate-500 flex flex-wrap gap-3">
+                      <span>{formatDateTime(s.scheduled_at)}</span>
+                      <span>·</span>
+                      <span>{s.duration_min} mins</span>
+                      <span>·</span>
+                      <span>
+                        Attendance: {s.attended_count}/{s.enrolled_count} checked in
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {s.is_checked_in ? (
+                      <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-sm font-semibold border border-emerald-200">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Checked In
+                      </span>
+                    ) : s.status === 'live' ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          placeholder="Code (e.g. LIVE26)"
+                          value={checkinCodes[s.id] || ''}
+                          onChange={(e) => setCheckinCodes({ ...checkinCodes, [s.id]: e.target.value })}
+                          className="px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase w-40 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        />
+                        <button
+                          onClick={() => handleCheckin(s.id)}
+                          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition cursor-pointer"
+                        >
+                          Check In Live
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400 italic">
+                        {s.status === 'scheduled' ? 'Check-in opens when instructor goes live' : 'Session ended'}
+                      </span>
+                    )}
+                    <a
+                      href={s.meeting_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700"
+                    >
+                      Workshop Room
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* TAB 3: Assignments & Peer Review */}
+          {tab === 'assignments' && (
+            <div className="space-y-6">
+              {assignments.map((a) => (
+                <div key={a.id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-semibold text-indigo-600 uppercase">
+                        {a.course_title} · {a.cohort_title}
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900 mt-0.5">{a.title}</h3>
+                      <p className="text-sm text-slate-600 mt-1">{a.description}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-xs font-semibold text-slate-500">Due {formatDate(a.due_date)}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">
+                        Max {a.max_score} pts · {a.peer_reviews_required} peer reviews req.
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* My Submission */}
+                  <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                      Your Submission
+                    </div>
+                    {a.my_submission ? (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <a
+                            href={a.my_submission.submission_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-sm font-semibold text-indigo-600 hover:underline flex items-center gap-1"
+                          >
+                            {a.my_submission.submission_url}
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                              a.my_submission.status === 'reviewed'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {a.my_submission.status === 'reviewed'
+                              ? `Graded: ${a.my_submission.instructor_score}/${a.max_score}`
+                              : 'Awaiting Instructor Review'}
+                          </span>
+                        </div>
+                        {a.my_submission.notes && <p className="text-xs text-slate-600">{a.my_submission.notes}</p>}
+                        {a.my_submission.instructor_feedback && (
+                          <div className="mt-2 p-3 rounded-lg bg-white border border-emerald-200 text-xs text-slate-700">
+                            <strong className="text-emerald-700">Instructor Feedback: </strong>
+                            {a.my_submission.instructor_feedback}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid sm:grid-cols-3 gap-2">
+                        <input
+                          type="url"
+                          placeholder="GitHub / Demo URL (https://...)"
+                          value={submitForm[a.id]?.url || ''}
+                          onChange={(e) =>
+                            setSubmitForm({
+                              ...submitForm,
+                              [a.id]: { url: e.target.value, notes: submitForm[a.id]?.notes || '' },
+                            })
+                          }
+                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Implementation notes..."
+                          value={submitForm[a.id]?.notes || ''}
+                          onChange={(e) =>
+                            setSubmitForm({
+                              ...submitForm,
+                              [a.id]: { url: submitForm[a.id]?.url || '', notes: e.target.value },
+                            })
+                          }
+                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
+                        />
+                        <button
+                          onClick={() => handleAssignmentSubmit(a.id)}
+                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
+                        >
+                          Submit Project
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Peer Submissions to Review */}
+                  {a.submissions.filter((s) => s.student_id !== user.id).length > 0 && (
+                    <div>
+                      <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+                        Cohort Peer Submissions (Review Peers)
+                      </div>
+                      <div className="grid md:grid-cols-2 gap-3">
+                        {a.submissions
+                          .filter((s) => s.student_id !== user.id)
+                          .map((sub) => {
+                            const alreadyReviewed = sub.peer_reviews.some((pr) => pr.reviewer_id === user.id);
+                            return (
+                              <div key={sub.id} className="rounded-xl border border-slate-200 p-4 space-y-2.5">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-semibold text-sm text-slate-900">{sub.student_name}</span>
+                                  <span className="text-xs text-slate-500">
+                                    {sub.peer_reviews.length} peer review(s)
+                                  </span>
+                                </div>
+                                <a
+                                  href={sub.submission_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-xs text-indigo-600 hover:underline break-all flex items-center gap-1"
+                                >
+                                  {sub.submission_url}
+                                  <ExternalLink className="h-3 w-3 shrink-0" />
+                                </a>
+                                <p className="text-xs text-slate-600">{sub.notes}</p>
+                                {!alreadyReviewed ? (
+                                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                                    <div className="flex gap-2">
+                                      <select
+                                        value={peerForm[sub.id]?.rating || 5}
+                                        onChange={(e) =>
+                                          setPeerForm({
+                                            ...peerForm,
+                                            [sub.id]: {
+                                              rating: Number(e.target.value),
+                                              score: peerForm[sub.id]?.score || 90,
+                                              feedback: peerForm[sub.id]?.feedback || '',
+                                            },
+                                          })
+                                        }
+                                        className="px-2 py-1 rounded-lg border border-slate-300 text-xs"
+                                      >
+                                        {[5, 4, 3, 2, 1].map((n) => (
+                                          <option key={n} value={n}>
+                                            {n} ★
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        placeholder="Score"
+                                        value={peerForm[sub.id]?.score ?? 90}
+                                        onChange={(e) =>
+                                          setPeerForm({
+                                            ...peerForm,
+                                            [sub.id]: {
+                                              rating: peerForm[sub.id]?.rating || 5,
+                                              score: Number(e.target.value),
+                                              feedback: peerForm[sub.id]?.feedback || '',
+                                            },
+                                          })
+                                        }
+                                        className="w-20 px-2 py-1 rounded-lg border border-slate-300 text-xs"
+                                      />
+                                      <input
+                                        type="text"
+                                        placeholder="Constructive feedback..."
+                                        value={peerForm[sub.id]?.feedback || ''}
+                                        onChange={(e) =>
+                                          setPeerForm({
+                                            ...peerForm,
+                                            [sub.id]: {
+                                              rating: peerForm[sub.id]?.rating || 5,
+                                              score: peerForm[sub.id]?.score || 90,
+                                              feedback: e.target.value,
+                                            },
+                                          })
+                                        }
+                                        className="flex-1 px-2.5 py-1 rounded-lg border border-slate-300 text-xs"
+                                      />
+                                    </div>
+                                    <button
+                                      onClick={() => handlePeerReview(sub.id)}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                                    >
+                                      <MessageSquarePlus className="h-3.5 w-3.5" />
+                                      Submit Peer Review
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="text-xs font-semibold text-emerald-700">
+                                    ✓ You peer-reviewed this submission
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* TAB 4: Certificates */}
+          {tab === 'certificates' && (
+            <div className="grid md:grid-cols-2 gap-6">
+              {certificates.length === 0 ? (
+                <div className="col-span-2 bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-600">
+                  Complete at least 50% of a cohort's modules to claim your verifiable QR + PDF certificate.
+                </div>
+              ) : (
+                certificates.map((cert) => (
+                  <div
+                    key={cert.cert_code}
+                    className="bg-white rounded-2xl border-2 border-indigo-200 p-6 flex flex-col justify-between shadow-sm"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase">
+                          {cert.status} Credential
+                        </span>
+                        <span className="font-mono text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                          {cert.cert_code}
+                        </span>
+                      </div>
+                      <h3 className="text-lg font-bold text-slate-900">{cert.course_title}</h3>
+                      <p className="text-sm text-slate-600">{cert.cohort_title}</p>
+                      <div className="grid grid-cols-3 gap-2 my-4 p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
+                        <div>
+                          <div className="text-[11px] text-slate-500">Score</div>
+                          <div className="font-bold text-sm">{cert.completion_score}/100</div>
+                        </div>
+                        <div>
+                          <div className="text-[11px] text-slate-500">Attendance</div>
+                          <div className="font-bold text-sm">{cert.attendance_rate}%</div>
+                        </div>
+                        <div>
+                          <div className="text-[11px] text-slate-500">Issued</div>
+                          <div className="font-bold text-sm">{formatDate(cert.issued_at)}</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <a
+                        href={`/api/certificates/${cert.cert_code}/pdf?origin=${encodeURIComponent(window.location.origin)}`}
+                        className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
+                      >
+                        <Download className="h-4 w-4" />
+                        Download PDF + QR
+                      </a>
+                      <Link
+                        to={`/verify/${cert.cert_code}`}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-sm font-semibold text-slate-700"
+                      >
+                        Verify Page
+                        <ExternalLink className="h-4 w-4" />
+                      </Link>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: Catalog & Promo Checkout */}
+          {tab === 'catalog' && (
+            <div className="space-y-6">
+              <div className="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-100">
+                    <Sparkles className="h-4 w-4" />
+                    Recurring Cohorts Open for Enrollment
+                  </div>
+                  <div className="text-lg font-bold mt-0.5">
+                    Use promo codes <code className="bg-white/20 px-1.5 py-0.5 rounded">EARLY25</code> (25% off) or{' '}
+                    <code className="bg-white/20 px-1.5 py-0.5 rounded">CRAFT50</code> ($50 off) at checkout
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6">
+                {catalog.map((course) => (
+                  <div key={course.id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-semibold text-indigo-600 uppercase">
+                          {course.category} · {course.level} · Led by {course.instructor_name}
+                        </div>
+                        <h3 className="text-xl font-bold text-slate-900 mt-0.5">{course.title}</h3>
+                        <p className="text-sm text-slate-600 mt-1">{course.description}</p>
+                      </div>
+                    </div>
+
+                    <div className="grid md:grid-cols-3 gap-3">
+                      {course.cohorts.map((ch) => (
+                        <div
+                          key={ch.id}
+                          className="rounded-xl border border-slate-200 p-4 flex flex-col justify-between bg-slate-50/70"
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="font-bold text-sm text-slate-900">{ch.title}</span>
+                              <span
+                                className={`text-[11px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                                  ch.status === 'active'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : ch.status === 'upcoming'
+                                      ? 'bg-indigo-100 text-indigo-800'
+                                      : 'bg-slate-200 text-slate-600'
+                                }`}
+                              >
+                                {ch.status}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {formatDate(ch.start_date)} – {formatDate(ch.end_date)}
+                            </div>
+                            <div className="text-xs text-slate-500 mt-0.5">{ch.schedule_label}</div>
+                            <div className="text-xs text-slate-600 mt-2 font-medium">
+                              Seats: {ch.enrolled_count}/{ch.capacity} ·{' '}
+                              <span className="font-bold text-slate-900">{formatUSD(ch.price_cents)}</span>
+                            </div>
+                          </div>
+                          <div className="mt-3">
+                            {ch.is_enrolled ? (
+                              <span className="block text-center py-2 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-bold">
+                                ✓ Enrolled
+                              </span>
+                            ) : ch.status === 'completed' ? (
+                              <span className="block text-center py-2 rounded-xl bg-slate-200 text-slate-500 text-xs font-semibold">
+                                Cohort Completed
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  setCheckoutCohort({
+                                    id: ch.id,
+                                    courseTitle: course.title,
+                                    cohortTitle: ch.title,
+                                    priceCents: ch.price_cents,
+                                  });
+                                  setPromoCode('');
+                                  setPromoPreview(null);
+                                }}
+                                className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition cursor-pointer"
+                              >
+                                Enroll with Promo Code
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Checkout Modal */}
+      {checkoutCohort && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <h3 className="text-lg font-bold text-slate-900">Cohort Enrollment Checkout</h3>
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="text-xs font-semibold text-indigo-600">{checkoutCohort.courseTitle}</div>
+              <div className="font-bold text-slate-900">{checkoutCohort.cohortTitle}</div>
+              <div className="text-sm text-slate-600 mt-1">Tuition: {formatUSD(checkoutCohort.priceCents)}</div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-600 uppercase">Promo Code (Optional)</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="e.g. EARLY25 or CRAFT50"
+                  value={promoCode}
+                  onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm uppercase"
+                />
+                <button
+                  onClick={handleValidatePromo}
+                  className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+
+            {promoPreview && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span>Original Price</span>
+                  <span>{formatUSD(checkoutCohort.priceCents)}</span>
+                </div>
+                <div className="flex justify-between text-emerald-700 font-semibold">
+                  <span>Discount ({promoPreview.code})</span>
+                  <span>-{formatUSD(promoPreview.discount_cents)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-sm text-slate-900 pt-1 border-t border-emerald-200">
+                  <span>Total Due</span>
+                  <span>{formatUSD(promoPreview.final_cents)}</span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-2 pt-2">
+              <button
+                onClick={() => setCheckoutCohort(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleEnroll}
+                className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
+              >
+                Confirm Enrollment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

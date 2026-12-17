@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/components/layout.tsx","./src/lib/api.ts","./src/pages/admindashboard.tsx","./src/pages/analyticsdashboard.tsx","./src/pages/instructordashboard.tsx","./src/pages/studentdashboard.tsx","./src/pages/verifycertificatepage.tsx"],"version":"5.9.3"}
