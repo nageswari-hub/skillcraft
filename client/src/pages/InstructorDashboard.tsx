@@ -1,3 +1,4 @@
+import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
 import { LivePolls } from '../features/instructor/workshops/LivePolls';
 import React, { useEffect, useState } from 'react';
 import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
@@ -1001,6 +1002,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   >
                     <Users className="h-3.5 w-3.5" /> Roster ({s.attended_count}/{s.enrolled_count})
                   </button>
+                  {user?.role === 'instructor' && <WorkshopQA sessionId={s.id} title={s.title} />}
                 </div>
                 {user?.role === 'instructor' && <LivePolls sessionId={s.id} status={s.status} />}
               </div>
