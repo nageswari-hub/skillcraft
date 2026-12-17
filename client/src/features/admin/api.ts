@@ -126,3 +126,17 @@ export function updateUserRoleStatus(
     body: JSON.stringify(payload),
   });
 }
+
+export interface TimelineEvent {
+  type: string;
+  title: string;
+  detail: string;
+  timestamp: string;
+}
+
+export function fetchUserTimeline(userId: number): Promise<{
+  user: ManagedUser & { bio: string; created_at: string };
+  events: TimelineEvent[];
+}> {
+  return apiFetch(`/api/admin/users/${userId}/timeline`);
+}
