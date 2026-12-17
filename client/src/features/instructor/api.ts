@@ -165,3 +165,19 @@ export async function downloadAttendance(sessionId: number) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
+
+export interface AtRiskReport {
+  cohortId: number;
+  total: number;
+  students: Array<{
+    studentId: number;
+    name: string;
+    progressPct: number;
+    missedSessions: number;
+    incompleteModules: number;
+  }>;
+}
+
+export function fetchAtRisk(id: number, signal: AbortSignal) {
+  return apiFetch<AtRiskReport>(`/api/instructor/cohorts/${id}/at-risk`, { signal });
+}
