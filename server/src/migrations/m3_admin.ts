@@ -52,4 +52,26 @@ export function runAdminMigrations(db: DatabaseSync): void {
     insApp.run(2, 'approved', 'Accessibility labs and token syllabus approved.', 'Sophia Chen');
     insApp.run(3, 'pending', 'Awaiting final QA check on Week 3 OpenTelemetry lab.', '');
   }
+
+  // PR #04: Instructor Verification Badges (KYC)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_instructor_kyc (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instructor_id INTEGER NOT NULL UNIQUE,
+      verified INTEGER NOT NULL DEFAULT 0,
+      badge_label TEXT NOT NULL DEFAULT 'Verified Educator',
+      kyc_notes TEXT NOT NULL DEFAULT '',
+      verified_by TEXT DEFAULT '',
+      verified_at TEXT
+    );
+  `);
+
+  const kycCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_instructor_kyc').get() as { cnt: number }).cnt;
+  if (kycCnt === 0) {
+    const insKyc = db.prepare(
+      'INSERT OR IGNORE INTO admin_instructor_kyc (instructor_id, verified, badge_label, kyc_notes, verified_by, verified_at) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insKyc.run(3, 1, 'Verified AI Architect', 'ID & Stripe Connect KYC verified.', 'Sophia Chen', '2026-10-01 10:00:00');
+    insKyc.run(4, 0, 'Verified Educator', 'Awaiting tax ID verification.', '', null);
+  }
 }

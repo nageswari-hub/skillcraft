@@ -5,6 +5,7 @@ import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
 import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
+import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
 
 interface PromoCode {
   id: number;
@@ -544,7 +545,9 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
       {/* TAB 5: Users */}
       {tab === 'users' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div className="space-y-4">
+          <InstructorKycPanel />
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -571,6 +574,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
 
