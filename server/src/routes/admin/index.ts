@@ -4,6 +4,7 @@ import auditRoutes from './audit.js';
 import approvalsRoutes from './approvals.js';
 import kycRoutes from './kyc.js';
 import usersRoutes from './users.js';
+import adminPromosRoutes from './promos.js';
 
 const router = Router();
 
@@ -14,7 +15,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-06',
+    version: 'pr-07',
     timestamp: new Date().toISOString(),
   });
 });
@@ -23,5 +24,6 @@ router.use('/audit-logs', auditRoutes);
 router.use('/approvals', approvalsRoutes);
 router.use('/kyc', kycRoutes);
 router.use('/users', usersRoutes);
+router.use('/promos', adminPromosRoutes);
 
 export default router;

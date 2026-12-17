@@ -7,6 +7,7 @@ import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
 import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
 import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
+import { PromoScopeManager } from '../features/admin/PromoScopeManager';
 
 interface PromoCode {
   id: number;
@@ -454,6 +455,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
               </tbody>
             </table>
           </div>
+          <PromoScopeManager courses={courses} />
         </div>
       )}
 
