@@ -84,3 +84,22 @@ export function toggleStudentNoteBookmark(
     body: JSON.stringify(is_bookmarked === undefined ? {} : { is_bookmarked }),
   });
 }
+
+export async function downloadStudentCalendarIcs(): Promise<void> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch('/api/student/calendar.ics', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Failed to export drip calendar');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'skillcraft-drip-schedule.ics';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
