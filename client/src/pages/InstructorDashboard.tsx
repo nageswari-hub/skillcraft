@@ -3,7 +3,7 @@ import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
 import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
 import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
-import { cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
+import { rotateCheckinCode, cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
   Plus,
@@ -62,6 +62,7 @@ interface Session {
   scheduled_at: string;
   duration_min: number;
   checkin_code: string;
+  checkin_rotated_at: string | null;
   status: 'scheduled' | 'live' | 'completed';
   attended_count: number;
   enrolled_count: number;
@@ -341,11 +342,11 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await apiFetch<{ checkin_code: string }>('/api/sessions', {
+      await apiFetch<{ checkin_code: string }>('/api/sessions', {
         method: 'POST',
         body: JSON.stringify(newSession),
       });
-      setBanner({ type: 'ok', text: `Live session created! Check-in code: ${res.checkin_code}` });
+      setBanner({ type: 'ok', text: `Live session created!` });
       setNewSession({ ...newSession, title: '' });
       await loadAll();
     } catch (err) {
@@ -358,9 +359,34 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     await loadAll();
   };
 
-  const openQr = async (s: Session) => {
-    const res = await apiFetch<{ qrDataUrl: string; checkin_code: string }>(`/api/sessions/${s.id}/qr`);
-    setQrModal({ title: s.title, code: res.checkin_code, qrDataUrl: res.qrDataUrl });
+  const [codeAction, setCodeAction] = useState<{ id: number; action: 'rotate' | 'copy' | 'qr' } | null>(null);
+  const [codeNotice, setCodeNotice] = useState<{ id: number; error: boolean; text: string } | null>(null);
+
+  const handleCode = async (s: Session, action: 'rotate' | 'copy' | 'qr') => {
+    if (codeAction) return;
+    setCodeAction({ id: s.id, action });
+    setCodeNotice(null);
+    try {
+      if (action === 'qr') {
+        const res = await apiFetch<{ qrDataUrl: string; checkin_code: string }>(`/api/sessions/${s.id}/qr`);
+        setQrModal({ title: s.title, code: res.checkin_code, qrDataUrl: res.qrDataUrl });
+        return;
+      }
+      if (action === 'copy') {
+        await navigator.clipboard.writeText(s.checkin_code);
+        setCodeNotice({ id: s.id, error: false, text: 'Code copied.' });
+        return;
+      }
+      const updated = await rotateCheckinCode(s.id);
+      setSessions(current => current.map(row => row.id === s.id ? { ...row, ...updated } : row));
+      setQrModal(null);
+      setCodeNotice({ id: s.id, error: false, text: 'Code rotated. The previous code has expired.' });
+    } catch (err) {
+      const text = action === 'copy' ? 'Clipboard unavailable. Select and copy the code manually.' : (err as Error).message;
+      setCodeNotice({ id: s.id, error: true, text });
+    } finally {
+      setCodeAction(null);
+    }
   };
 
   const openRoster = async (s: Session) => {
@@ -922,6 +948,26 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                       Attendance: {s.attended_count}/{s.enrolled_count}
                     </span>
                   </div>
+                  {user?.role === 'instructor' && s.status === 'live' && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                      <button type="button" disabled={!!codeAction} onClick={() => handleCode(s, 'rotate')}
+                        className="rounded-lg bg-indigo-600 px-3 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                        {codeAction?.id === s.id && codeAction.action === 'rotate' ? 'Rotating...' : 'Rotate Code'}
+                      </button>
+                      <button type="button" disabled={!!codeAction} onClick={() => handleCode(s, 'copy')}
+                        className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:opacity-50">
+                        {codeAction?.id === s.id && codeAction.action === 'copy' ? 'Copying...' : 'Copy Code'}
+                      </button>
+                      <span className="text-slate-500">
+                        Last rotation: {s.checkin_rotated_at ? new Date(s.checkin_rotated_at).toLocaleString() : 'Never'}
+                      </span>
+                    </div>
+                  )}
+                  {codeNotice?.id === s.id && (
+                    <p role="status" className={`mt-2 text-xs ${codeNotice.error ? 'text-rose-700' : 'text-emerald-700'}`}>
+                      {codeNotice.text}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -942,7 +988,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     </button>
                   )}
                   <button
-                    onClick={() => openQr(s)}
+                    disabled={!!codeAction}
+                    onClick={() => handleCode(s, 'qr')}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                   >
                     <QrCode className="h-3.5 w-3.5" /> Show Check-In QR

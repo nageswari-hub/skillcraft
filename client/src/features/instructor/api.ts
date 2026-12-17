@@ -54,3 +54,46 @@ export function updateDraft(id: number, title: string, description: string) {
     body: JSON.stringify({ title, description }),
   });
 }
+
+export interface CohortBatch {
+  courseId: number;
+  startDate: string;
+  count: number;
+  capacity: number;
+  frequency: 'monthly' | 'biweekly';
+}
+
+export function requestCohortBatch(batch: CohortBatch, preview: boolean) {
+  return apiFetch<{
+    cohorts: Array<{ title: string; start_date: string; end_date: string }>;
+    price_cents: number;
+    schedule_label: string;
+  }>('/api/instructor/cohorts/batch', { method: 'POST', body: JSON.stringify({ ...batch, preview }) });
+}
+
+export interface CohortWaitlist {
+  capacity: number;
+  enrolled: number;
+  availableSeats: number;
+  completed: boolean;
+  waitlistCount: number | null;
+  students: Array<{ studentId: number; name: string; position: number; registeredAt: string }> | null;
+}
+
+export function fetchWaitlist(id: number, signal: AbortSignal) {
+  return apiFetch<CohortWaitlist>(`/api/instructor/cohorts/${id}/promote-waitlist`, { signal });
+}
+
+export function admitStudent(id: number, studentId: number, confirmedCapacity?: number) {
+  return apiFetch<{ enrollmentId: number }>(`/api/instructor/cohorts/${id}/promote-waitlist`, {
+    method: 'POST',
+    body: JSON.stringify({ studentId, overrideCapacity: confirmedCapacity !== undefined, confirmedCapacity }),
+  });
+}
+
+export function rotateCheckinCode(sessionId: number) {
+  return apiFetch<{ checkin_code: string; checkin_rotated_at: string }>(
+    `/api/instructor/sessions/${sessionId}/rotate-code`,
+    { method: 'POST' }
+  );
+}
