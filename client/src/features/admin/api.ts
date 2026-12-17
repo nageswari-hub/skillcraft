@@ -74,3 +74,30 @@ export function reviewCourseApproval(
     body: JSON.stringify({ status, reviewer_notes }),
   });
 }
+
+export interface InstructorKyc {
+  instructor_id: number;
+  name: string;
+  email: string;
+  avatar_initials: string;
+  courses_count: number;
+  verified: number;
+  badge_label: string;
+  kyc_notes: string;
+  verified_by: string;
+  verified_at: string | null;
+}
+
+export function fetchInstructorKyc(): Promise<{ instructors: InstructorKyc[] }> {
+  return apiFetch('/api/admin/kyc');
+}
+
+export function updateInstructorKyc(
+  instructorId: number,
+  payload: { verified: boolean; badge_label: string; kyc_notes: string }
+): Promise<{ ok: boolean; verified: boolean }> {
+  return apiFetch(`/api/admin/kyc/${instructorId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
