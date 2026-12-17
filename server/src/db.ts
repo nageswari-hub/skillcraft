@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { runInstructorMigrations } from './migrations/m2_instructor.js';
 import { runAdminMigrations } from './migrations/m3_admin.js';
+import { runStudentMigrations } from './migrations/m1_student.js';
 
 const dataDir = path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
@@ -191,6 +192,7 @@ export function initDatabase(): void {
 
   runInstructorMigrations(db);
   runAdminMigrations(db);
+  runStudentMigrations(db);
   seedIfEmpty();
 }
 
