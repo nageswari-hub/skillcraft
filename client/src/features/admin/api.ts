@@ -313,3 +313,32 @@ export function togglePayoutHold(
     body: JSON.stringify({ on_hold, reason }),
   });
 }
+
+export interface LedgerSummary {
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  refund_cents: number;
+  net_platform_fee_cents: number;
+  net_instructor_share_cents: number;
+  paid_out_cents: number;
+  pending_payout_cents: number;
+}
+
+export interface LedgerCohortRow {
+  cohort_id: number;
+  cohort_title: string;
+  course_title: string;
+  instructor_name: string;
+  enrollments_count: number;
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  refund_cents: number;
+  net_platform_fee_cents: number;
+  net_instructor_cents: number;
+}
+
+export function fetchAdminLedger(): Promise<{ summary: LedgerSummary; rows: LedgerCohortRow[] }> {
+  return apiFetch('/api/admin/ledger');
+}
