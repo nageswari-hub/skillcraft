@@ -45,3 +45,32 @@ export function recordAuditNote(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface CourseApproval {
+  course_id: number;
+  title: string;
+  category: string;
+  level: string;
+  instructor_name: string;
+  module_count: number;
+  cohort_count: number;
+  status: 'pending' | 'approved' | 'changes_requested';
+  reviewer_notes: string;
+  reviewed_by: string;
+  reviewed_at: string | null;
+}
+
+export function fetchCourseApprovals(): Promise<{ approvals: CourseApproval[] }> {
+  return apiFetch('/api/admin/approvals');
+}
+
+export function reviewCourseApproval(
+  courseId: number,
+  status: 'pending' | 'approved' | 'changes_requested',
+  reviewer_notes: string
+): Promise<{ ok: boolean; status: string }> {
+  return apiFetch(`/api/admin/approvals/${courseId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, reviewer_notes }),
+  });
+}
