@@ -289,3 +289,27 @@ export async function downloadPayoutsAchCsv(): Promise<string> {
   if (!res.ok) throw new Error('Failed to export ACH CSV');
   return res.text();
 }
+
+export interface PayoutHold {
+  id: number;
+  payout_id: number;
+  on_hold: number;
+  reason: string;
+  flagged_by: string;
+  updated_at: string;
+}
+
+export function fetchPayoutHolds(): Promise<{ holds: PayoutHold[] }> {
+  return apiFetch('/api/admin/payouts/holds');
+}
+
+export function togglePayoutHold(
+  payoutId: number,
+  on_hold: boolean,
+  reason: string
+): Promise<{ ok: boolean; on_hold: boolean }> {
+  return apiFetch(`/api/admin/payouts/${payoutId}/hold`, {
+    method: 'PUT',
+    body: JSON.stringify({ on_hold, reason }),
+  });
+}
