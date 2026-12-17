@@ -11,6 +11,7 @@ import { PromoScopeManager } from '../features/admin/PromoScopeManager';
 import { BulkPromoGenerator } from '../features/admin/BulkPromoGenerator';
 import { PromoRedemptionsDrawer } from '../features/admin/PromoRedemptionsDrawer';
 import { RefundsTab } from '../features/admin/RefundsTab';
+import { FeeTiersPanel } from '../features/admin/FeeTiersPanel';
 
 interface PromoCode {
   id: number;
@@ -365,6 +366,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
               </table>
             </div>
           </div>
+          <FeeTiersPanel instructors={instructorSummaries} courses={courses} />
         </div>
       )}
 

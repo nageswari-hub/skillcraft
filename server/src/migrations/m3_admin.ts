@@ -111,4 +111,27 @@ export function runAdminMigrations(db: DatabaseSync): void {
       processed_at TEXT DEFAULT (datetime('now'))
     );
   `);
+
+  // PR #11: Custom Platform Fee Tier Rules
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_fee_tiers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      scope_type TEXT NOT NULL CHECK(scope_type IN ('default', 'instructor', 'course')),
+      scope_id INTEGER NOT NULL DEFAULT 0,
+      tier_name TEXT NOT NULL,
+      fee_percent REAL NOT NULL,
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now')),
+      UNIQUE(scope_type, scope_id)
+    );
+  `);
+
+  const ftCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_fee_tiers').get() as { cnt: number }).cnt;
+  if (ftCnt === 0) {
+    const insFt = db.prepare(
+      'INSERT OR IGNORE INTO admin_fee_tiers (scope_type, scope_id, tier_name, fee_percent, updated_by) VALUES (?, ?, ?, ?, ?)'
+    );
+    insFt.run('default', 0, 'Standard Platform Split', 15, 'Sophia Chen');
+    insFt.run('instructor', 3, 'Founding Partner Tier', 10, 'Sophia Chen');
+  }
 }
