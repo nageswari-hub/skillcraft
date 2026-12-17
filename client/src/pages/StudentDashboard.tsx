@@ -18,6 +18,7 @@ import {
 import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
 import { StudentHealthBadge } from '../features/student/StudentHealthBadge';
 import { StudentTabShell } from '../features/student/StudentTabShell';
+import { StudyNotesSection } from '../features/student/StudyNotesSection';
 
 interface DripModule {
   id: number;
@@ -145,7 +146,7 @@ interface Props {
 }
 
 export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
-  const [tab, setTab] = useState<'cohorts' | 'sessions' | 'assignments' | 'certificates' | 'catalog'>('cohorts');
+  const [tab, setTab] = useState<'cohorts' | 'sessions' | 'assignments' | 'certificates' | 'notes' | 'catalog'>('cohorts');
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [sessions, setSessions] = useState<LiveSession[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -399,6 +400,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           { id: 'sessions', label: `Live Check-In (${sessions.length})`, icon: Radio },
           { id: 'assignments', label: `Assignments & Peer Review (${assignments.length})`, icon: FileText },
           { id: 'certificates', label: `Certificates (${certificates.length})`, icon: Award },
+          { id: 'notes', label: 'Study Notes', icon: Sparkles },
           { id: 'catalog', label: 'Cohort Catalog & Promos', icon: Tag },
         ]}
         activeTab={tab}
@@ -893,7 +895,20 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
             </div>
           )}
 
-          {/* TAB 5: Catalog & Promo Checkout */}
+          {/* TAB 5: Study Notes & Bookmarks */}
+          {tab === 'notes' && (
+            <StudyNotesSection
+              modules={enrollments.flatMap((e) =>
+                e.modules.map((m) => ({
+                  id: m.id,
+                  title: m.title,
+                  course_title: e.course_title,
+                }))
+              )}
+            />
+          )}
+
+          {/* TAB 6: Catalog & Promo Checkout */}
           {tab === 'catalog' && (
             <div className="space-y-6">
               <div className="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
