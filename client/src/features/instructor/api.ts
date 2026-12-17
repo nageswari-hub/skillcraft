@@ -26,3 +26,30 @@ export interface DripPreview {
 export function fetchDripPreview(cohortId: number, signal: AbortSignal) {
   return apiFetch<DripPreview>(`/api/instructor/cohorts/${cohortId}/drip-preview`, { signal });
 }
+export interface CourseMeta {
+  syllabus: string;
+  learning_outcomes: string;
+  prerequisites: string;
+}
+
+export function fetchCourseMeta(id: number) {
+  return apiFetch<CourseMeta>(`/api/instructor/courses/${id}/meta`);
+}
+
+export function saveCourseMeta(id: number, { syllabus, learning_outcomes, prerequisites }: CourseMeta) {
+  return apiFetch<CourseMeta>(`/api/instructor/courses/${id}/meta`, {
+    method: 'PUT',
+    body: JSON.stringify({ syllabus, learning_outcomes, prerequisites }),
+  });
+}
+
+export function cloneCourse(id: number) {
+  return apiFetch<{ courseId: number; title: string }>(`/api/instructor/courses/${id}/clone`, { method: 'POST' });
+}
+
+export function updateDraft(id: number, title: string, description: string) {
+  return apiFetch(`/api/instructor/courses/${id}/draft`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title, description }),
+  });
+}
