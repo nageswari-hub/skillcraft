@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink } from 'lucide-react';
+import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History } from 'lucide-react';
 import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
 import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
+import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 
 interface PromoCode {
   id: number;
@@ -76,7 +77,7 @@ interface Props {
 }
 
 export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
-  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users'>('payouts');
+  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit'>('payouts');
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [instructorSummaries, setInstructorSummaries] = useState<InstructorSummary[]>([]);
@@ -241,6 +242,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           { id: 'cohorts', label: 'Cohort Governance', icon: CheckCircle },
           { id: 'certs', label: 'Certificate Registry', icon: Award },
           { id: 'users', label: 'Users & Roles', icon: Users },
+          { id: 'audit', label: 'Audit Trail', icon: History },
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -569,6 +571,9 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           </table>
         </div>
       )}
+
+      {/* TAB 6: Immutable Audit Trail */}
+      {tab === 'audit' && <AuditLogsTab />}
     </div>
   );
 };
