@@ -12,6 +12,7 @@ import { BulkPromoGenerator } from '../features/admin/BulkPromoGenerator';
 import { PromoRedemptionsDrawer } from '../features/admin/PromoRedemptionsDrawer';
 import { RefundsTab } from '../features/admin/RefundsTab';
 import { FeeTiersPanel } from '../features/admin/FeeTiersPanel';
+import { PayoutRequestsTable } from '../features/admin/PayoutRequestsTable';
 
 interface PromoCode {
   id: number;
@@ -305,67 +306,11 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
             ))}
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 font-bold text-sm">Payout Requests</div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="px-6 py-3">Instructor</th>
-                    <th className="px-6 py-3">Note</th>
-                    <th className="px-6 py-3">Amount</th>
-                    <th className="px-6 py-3">Requested</th>
-                    <th className="px-6 py-3">Status</th>
-                    <th className="px-6 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {payouts.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-6 py-3">
-                        <div className="font-semibold">{p.instructor_name}</div>
-                        <div className="text-xs text-slate-500">{p.method}</div>
-                      </td>
-                      <td className="px-6 py-3 text-slate-600">{p.reference_note}</td>
-                      <td className="px-6 py-3 font-bold">{formatUSD(p.amount_cents)}</td>
-                      <td className="px-6 py-3 text-slate-500">{formatDate(p.requested_at)}</td>
-                      <td className="px-6 py-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
-                            p.status === 'paid'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : p.status === 'approved'
-                                ? 'bg-indigo-100 text-indigo-800'
-                                : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {p.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-3 text-right space-x-2">
-                        {p.status === 'pending' && (
-                          <button
-                            onClick={() => handleProcessPayout(p.id, 'approved')}
-                            className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-                          >
-                            Approve
-                          </button>
-                        )}
-                        {p.status !== 'paid' && (
-                          <button
-                            onClick={() => handleProcessPayout(p.id, 'paid')}
-                            className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-                          >
-                            Mark Paid
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <PayoutRequestsTable
+            payouts={payouts}
+            onProcessPayout={handleProcessPayout}
+            onRefresh={loadAll}
+          />
           <FeeTiersPanel instructors={instructorSummaries} courses={courses} />
         </div>
       )}

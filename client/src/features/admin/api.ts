@@ -273,3 +273,19 @@ export function saveFeeTier(payload: {
 export function deleteFeeTier(id: number): Promise<{ ok: boolean }> {
   return apiFetch(`/api/admin/fee-tiers/${id}`, { method: 'DELETE' });
 }
+
+export function batchPayPayouts(payoutIds: number[]): Promise<{ updated_count: number; csv: string }> {
+  return apiFetch('/api/admin/payouts/batch-pay', {
+    method: 'POST',
+    body: JSON.stringify({ payout_ids: payoutIds }),
+  });
+}
+
+export async function downloadPayoutsAchCsv(): Promise<string> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch('/api/admin/payouts/export.csv', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error('Failed to export ACH CSV');
+  return res.text();
+}
