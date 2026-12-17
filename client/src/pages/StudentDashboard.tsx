@@ -19,6 +19,7 @@ import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/ap
 import { StudentHealthBadge } from '../features/student/StudentHealthBadge';
 import { StudentTabShell } from '../features/student/StudentTabShell';
 import { StudyNotesSection } from '../features/student/StudyNotesSection';
+import { DripCountdownChip, ExportCalendarButton } from '../features/student/DripCountdownChip';
 
 interface DripModule {
   id: number;
@@ -485,9 +486,12 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                     </div>
 
                     <div className="p-6">
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                        Drip Curriculum Schedule
-                      </h3>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                          Drip Curriculum Schedule
+                        </h3>
+                        <ExportCalendarButton />
+                      </div>
                       <div className="divide-y divide-slate-100">
                         {enr.modules.map((m) => (
                           <div
@@ -521,15 +525,11 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                                 <p className="text-xs text-slate-500 mt-0.5">{m.summary}</p>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0 text-xs">
-                              {m.unlocked ? (
-                                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold">
-                                  Unlocked (Day {m.unlock_day})
-                                </span>
-                              ) : (
-                                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold flex items-center gap-1">
-                                  <Calendar className="h-3 w-3" />
-                                  Unlocks {formatDate(m.unlock_date)} (Day {m.unlock_day})
+                            <div className="flex items-center gap-2 shrink-0 text-xs flex-wrap">
+                              <DripCountdownChip unlockDate={m.unlock_date} unlocked={m.unlocked} />
+                              {!m.unlocked && (
+                                <span className="text-slate-500">
+                                  {formatDate(m.unlock_date)} (Day {m.unlock_day})
                                 </span>
                               )}
                             </div>
