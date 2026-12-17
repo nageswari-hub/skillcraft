@@ -1,0 +1,105 @@
+import { apiFetch } from '../../lib/api';
+
+export interface StudentHealthResponse {
+  ok: boolean;
+  domain: string;
+  version: string;
+  timestamp: string;
+}
+
+export function fetchStudentHealth(): Promise<StudentHealthResponse> {
+  return apiFetch<StudentHealthResponse>('/api/student/health');
+}
+
+export interface StudentNote {
+  id: number;
+  student_id: number;
+  module_id: number;
+  module_title: string;
+  note_title: string;
+  note_content: string;
+  is_bookmarked: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NoteModuleOption {
+  id: number;
+  title: string;
+  course_title?: string;
+}
+
+export function fetchStudentNotes(params?: {
+  bookmarked?: boolean;
+  q?: string;
+  module_id?: number;
+}): Promise<{ notes: StudentNote[] }> {
+  const qs = new URLSearchParams();
+  if (params?.bookmarked) qs.set('bookmarked', '1');
+  if (params?.q?.trim()) qs.set('q', params.q.trim());
+  if (params?.module_id) qs.set('module_id', String(params.module_id));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch<{ notes: StudentNote[] }>(`/api/student/notes${suffix}`);
+}
+
+export function createStudentNote(payload: {
+  module_id: number;
+  note_title: string;
+  note_content: string;
+  is_bookmarked?: boolean;
+}): Promise<{ note: StudentNote }> {
+  return apiFetch<{ note: StudentNote }>('/api/student/notes', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateStudentNote(
+  id: number,
+  payload: {
+    module_id?: number;
+    note_title: string;
+    note_content: string;
+    is_bookmarked?: boolean;
+  }
+): Promise<{ note: StudentNote }> {
+  return apiFetch<{ note: StudentNote }>(`/api/student/notes/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteStudentNote(id: number): Promise<{ ok: boolean; id: number }> {
+  return apiFetch<{ ok: boolean; id: number }>(`/api/student/notes/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export function toggleStudentNoteBookmark(
+  id: number,
+  is_bookmarked?: boolean
+): Promise<{ note: StudentNote }> {
+  return apiFetch<{ note: StudentNote }>(`/api/student/notes/${id}/bookmark`, {
+    method: 'PATCH',
+    body: JSON.stringify(is_bookmarked === undefined ? {} : { is_bookmarked }),
+  });
+}
+
+export async function downloadStudentCalendarIcs(): Promise<void> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch('/api/student/calendar.ics', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    throw new Error('Failed to export drip calendar');
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'skillcraft-drip-schedule.ics';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
