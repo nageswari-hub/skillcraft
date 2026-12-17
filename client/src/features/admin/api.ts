@@ -241,3 +241,35 @@ export function processRefund(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface FeeTier {
+  id: number;
+  scope_type: 'default' | 'instructor' | 'course';
+  scope_id: number;
+  tier_name: string;
+  fee_percent: number;
+  updated_by: string;
+  updated_at: string;
+  instructor_name: string | null;
+  course_title: string | null;
+}
+
+export function fetchFeeTiers(): Promise<{ tiers: FeeTier[] }> {
+  return apiFetch('/api/admin/fee-tiers');
+}
+
+export function saveFeeTier(payload: {
+  scope_type: 'default' | 'instructor' | 'course';
+  scope_id: number;
+  tier_name: string;
+  fee_percent: number;
+}): Promise<{ ok: boolean }> {
+  return apiFetch('/api/admin/fee-tiers', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteFeeTier(id: number): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/fee-tiers/${id}`, { method: 'DELETE' });
+}

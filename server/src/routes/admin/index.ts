@@ -6,6 +6,7 @@ import kycRoutes from './kyc.js';
 import usersRoutes from './users.js';
 import adminPromosRoutes from './promos.js';
 import refundsRoutes from './refunds.js';
+import feeTiersRoutes from './feeTiers.js';
 
 const router = Router();
 
@@ -16,7 +17,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-10',
+    version: 'pr-11',
     timestamp: new Date().toISOString(),
   });
 });
@@ -27,5 +28,6 @@ router.use('/kyc', kycRoutes);
 router.use('/users', usersRoutes);
 router.use('/promos', adminPromosRoutes);
 router.use('/refunds', refundsRoutes);
+router.use('/fee-tiers', feeTiersRoutes);
 
 export default router;
