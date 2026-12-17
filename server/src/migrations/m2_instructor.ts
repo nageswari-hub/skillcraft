@@ -10,6 +10,13 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_attendance_overrides (
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      excused INTEGER NOT NULL CHECK(excused IN (0, 1)),
+      PRIMARY KEY (session_id, student_id)
+    );
+
     CREATE TABLE IF NOT EXISTS instructor_qa_status (
       session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
       question_id INTEGER NOT NULL,
