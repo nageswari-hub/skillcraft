@@ -181,3 +181,38 @@ export interface AtRiskReport {
 export function fetchAtRisk(id: number, signal: AbortSignal) {
   return apiFetch<AtRiskReport>(`/api/instructor/cohorts/${id}/at-risk`, { signal });
 }
+
+export interface AnnouncementInput {
+  title: string;
+  message: string;
+  pinned: boolean;
+}
+
+export interface Announcement extends AnnouncementInput {
+  id: number;
+  cohort_id: number;
+  instructor_id: number;
+  created_at: string;
+}
+
+const announcementPath = (id: number) => `/api/instructor/cohorts/${id}/announcements`;
+
+export function fetchAnnouncements(id: number, signal: AbortSignal) {
+  return apiFetch<{ announcements: Announcement[] }>(announcementPath(id), { signal });
+}
+
+export function postAnnouncement(id: number, input: AnnouncementInput) {
+  return apiFetch<{ announcement: Announcement }>(announcementPath(id), {
+    method: 'POST', body: JSON.stringify(input),
+  });
+}
+
+export function editAnnouncement(id: number, postId: number, changes: Partial<AnnouncementInput>) {
+  return apiFetch<{ announcement: Announcement }>(`${announcementPath(id)}/${postId}`, {
+    method: 'PATCH', body: JSON.stringify(changes),
+  });
+}
+
+export function deleteAnnouncement(id: number, postId: number) {
+  return apiFetch(`${announcementPath(id)}/${postId}`, { method: 'DELETE' });
+}
