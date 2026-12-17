@@ -42,4 +42,50 @@ router.put('/branding', (req: AuthRequest, res) => {
   res.json({ branding });
 });
 
+router.get('/events', (_req, res) => {
+  const events = db.prepare('SELECT * FROM admin_cert_events ORDER BY id DESC LIMIT 100').all();
+  res.json({ events });
+});
+
+router.patch('/:certCode/status', (req: AuthRequest, res) => {
+  const certCode = String(req.params.certCode).trim().toUpperCase();
+  const status = req.body?.status;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+
+  if (!['valid', 'revoked'].includes(status)) {
+    res.status(400).json({ error: 'status must be valid or revoked' });
+    return;
+  }
+  if (!reason) {
+    res.status(400).json({ error: 'A reason is required to revoke or reinstate a certificate' });
+    return;
+  }
+
+  const info = db.prepare('UPDATE certificates SET status = ? WHERE cert_code = ?').run(status, certCode);
+  if (Number(info.changes) === 0) {
+    res.status(404).json({ error: 'Certificate not found' });
+    return;
+  }
+
+  const actionLabel = status === 'revoked' ? 'revoked' : 'reinstated';
+  db.prepare('INSERT INTO admin_cert_events (cert_code, action, reason, actor_name) VALUES (?, ?, ?, ?)').run(
+    certCode,
+    actionLabel,
+    reason,
+    req.user!.name
+  );
+
+  logAdminAction({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: status === 'revoked' ? 'CERT_REVOKED' : 'CERT_REINSTATED',
+    targetType: 'certificate',
+    targetId: certCode,
+    details: { reason },
+  });
+
+  res.json({ ok: true, status });
+});
+
 export default router;
