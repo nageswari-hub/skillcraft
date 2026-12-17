@@ -1,4 +1,4 @@
-import { apiFetch, getStoredAuth } from '../../lib/api';
+import { apiFetch } from '../../lib/api';
 
 export function updateModuleSchedule(courseId: number, changes: { moduleIds?: number[]; shiftDays?: number }) {
   return apiFetch<{ ok: boolean }>(`/api/instructor/courses/${courseId}/reorder`, {
@@ -91,6 +91,35 @@ export function admitStudent(id: number, studentId: number, confirmedCapacity?: 
   });
 }
 
+export interface ResourceInput {
+  title: string;
+  resource_type: 'recording' | 'slides';
+  url: string;
+}
+
+export interface SessionResource extends ResourceInput {
+  id: number;
+  session_id: number;
+  created_at: string;
+}
+
+const resourcePath = (sessionId: number) => `/api/instructor/sessions/${sessionId}/resources`;
+
+export function fetchResources(sessionId: number, signal: AbortSignal) {
+  return apiFetch<{ resources: SessionResource[] }>(resourcePath(sessionId), { signal });
+}
+
+export function saveResource(sessionId: number, input: ResourceInput, id?: number) {
+  return apiFetch<{ resource: SessionResource }>(resourcePath(sessionId) + (id ? `/${id}` : ''), {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteResource(sessionId: number, id: number) {
+  return apiFetch(resourcePath(sessionId) + `/${id}`, { method: 'DELETE' });
+}
+
 export function rotateCheckinCode(sessionId: number) {
   return apiFetch<{ checkin_code: string; checkin_rotated_at: string }>(
     `/api/instructor/sessions/${sessionId}/rotate-code`,
@@ -145,39 +174,4 @@ export function moderateQuestion(id: number, questionId: number, change: { pinne
   return apiFetch<{ questionId: number; pinned: boolean; answered: boolean }>(
     `/api/instructor/sessions/${id}/qa`, { method: 'PATCH', body: JSON.stringify({ questionId, ...change }) }
   );
-}
-
-export async function downloadAttendance(sessionId: number) {
-  const { token } = getStoredAuth();
-  if (!token) throw new Error('Sign in to download attendance.');
-  const response = await fetch(`/api/instructor/sessions/${sessionId}/export.csv`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!response.ok || !response.headers.get('content-type')?.includes('text/csv')) {
-    throw new Error('Could not export attendance. Please retry.');
-  }
-  const url = URL.createObjectURL(await response.blob());
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `attendance-${sessionId}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
-export interface AtRiskReport {
-  cohortId: number;
-  total: number;
-  students: Array<{
-    studentId: number;
-    name: string;
-    progressPct: number;
-    missedSessions: number;
-    incompleteModules: number;
-  }>;
-}
-
-export function fetchAtRisk(id: number, signal: AbortSignal) {
-  return apiFetch<AtRiskReport>(`/api/instructor/cohorts/${id}/at-risk`, { signal });
 }

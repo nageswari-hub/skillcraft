@@ -1,3 +1,4 @@
+import { SessionResources } from '../features/instructor/workshops/SessionResources';
 import { AtRiskStudents } from '../features/instructor/cohorts/AtRiskStudents';
 import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
 import { LivePolls } from '../features/instructor/workshops/LivePolls';
@@ -993,6 +994,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                       Attendance: {s.attended_count}/{s.enrolled_count}
                     </span>
                   </div>
+                  {user?.role === 'instructor' && <SessionResources sessionId={s.id} />}
                   {user?.role === 'instructor' && s.status === 'live' && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                       <button type="button" disabled={!!codeAction} onClick={() => handleCode(s, 'rotate')}

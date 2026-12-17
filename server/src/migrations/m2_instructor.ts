@@ -10,6 +10,16 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_session_resources (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      resource_type TEXT NOT NULL CHECK(resource_type IN ('recording', 'slides')),
+      url TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_resources_session
+      ON instructor_session_resources(session_id);
     CREATE TABLE IF NOT EXISTS instructor_attendance_overrides (
       session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
       student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
