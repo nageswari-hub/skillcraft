@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Clock } from 'lucide-react';
 import { fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
+import { UserTimelineDrawer } from './UserTimelineDrawer';
 
 interface Props {
   currentUserId: number;
@@ -9,6 +11,7 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [reasons, setReasons] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [timelineUserId, setTimelineUserId] = useState<number | null>(null);
 
   const load = async () => {
     const res = await fetchManagedUsers();
@@ -100,6 +103,13 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
                     />
                     <button
                       type="button"
+                      onClick={() => setTimelineUserId(u.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+                    >
+                      <Clock className="h-3 w-3" /> Timeline
+                    </button>
+                    <button
+                      type="button"
                       disabled={u.id === currentUserId}
                       onClick={() => void handleToggleSuspend(u)}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -115,6 +125,7 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
           </tbody>
         </table>
       </div>
+      <UserTimelineDrawer userId={timelineUserId} onClose={() => setTimelineUserId(null)} />
     </div>
   );
 };
