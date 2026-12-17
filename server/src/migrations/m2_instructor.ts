@@ -10,6 +10,24 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_polls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      question TEXT NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('multiple_choice','pulse')),
+      options TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','active','closed')),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_polls_session ON instructor_polls(session_id);
+    CREATE TABLE IF NOT EXISTS instructor_poll_votes (
+      poll_id INTEGER NOT NULL REFERENCES instructor_polls(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      option_index INTEGER NOT NULL CHECK(option_index >= 0),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (poll_id, student_id)
+    );
+
     CREATE TABLE IF NOT EXISTS instructor_course_meta (
       course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE,
       syllabus TEXT NOT NULL DEFAULT '',

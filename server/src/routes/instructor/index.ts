@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
+import pollRoutes from './polls.js';
 import rotateCodeRoutes from './rotateCode.js';
 import waitlistRoutes from './waitlist.js';
 import batchRoutes from './batch.js';
@@ -11,7 +12,9 @@ import dripPreviewRoutes from './dripPreview.js';
 import reorderRoutes from './reorder.js';
 
 const router = Router();
-router.use(requireAuth, requireRole('instructor'));
+router.use(requireAuth);
+router.use('/sessions/:id/polls', pollRoutes);
+router.use(requireRole('instructor'));
 
 router.get('/health', (_req, res) => {
   res.json({ ok: true, domain: 'instructor' });
