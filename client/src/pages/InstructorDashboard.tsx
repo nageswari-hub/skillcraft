@@ -1,3 +1,4 @@
+import { SessionResources } from '../features/instructor/workshops/SessionResources';
 import React, { useEffect, useState } from 'react';
 import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
 import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
@@ -922,6 +923,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                       Attendance: {s.attended_count}/{s.enrolled_count}
                     </span>
                   </div>
+                  {user?.role === 'instructor' && <SessionResources sessionId={s.id} />}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
