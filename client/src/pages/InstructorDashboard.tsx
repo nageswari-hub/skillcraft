@@ -1,3 +1,4 @@
+import { LivePolls } from '../features/instructor/workshops/LivePolls';
 import React, { useEffect, useState } from 'react';
 import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
 import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
@@ -918,7 +919,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
           <div className="grid gap-4">
             {sessions.map((s) => (
-              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2 text-xs">
                     <span
@@ -1001,6 +1002,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     <Users className="h-3.5 w-3.5" /> Roster ({s.attended_count}/{s.enrolled_count})
                   </button>
                 </div>
+                {user?.role === 'instructor' && <LivePolls sessionId={s.id} status={s.status} />}
               </div>
             ))}
           </div>

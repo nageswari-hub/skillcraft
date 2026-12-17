@@ -97,3 +97,31 @@ export function rotateCheckinCode(sessionId: number) {
     { method: 'POST' }
   );
 }
+
+export interface PollInput {
+  type: 'multiple_choice' | 'pulse';
+  question: string;
+  options: string[];
+}
+
+export interface WorkshopPoll extends Omit<PollInput, 'options'> {
+  id: number;
+  status: 'draft' | 'active' | 'closed';
+  totalVotes: number;
+  participation: number;
+  options: Array<{ label: string; count: number; percentage: number }>;
+}
+
+const pollPath = (id: number) => `/api/instructor/sessions/${id}/polls`;
+
+export function fetchPolls(id: number, signal: AbortSignal) {
+  return apiFetch<{ polls: WorkshopPoll[]; eligible: number }>(pollPath(id), { signal });
+}
+
+export function createPoll(id: number, poll: PollInput) {
+  return apiFetch(pollPath(id), { method: 'POST', body: JSON.stringify(poll) });
+}
+
+export function changePoll(id: number, pollId: number, action: 'launch' | 'close') {
+  return apiFetch(`${pollPath(id)}/${pollId}/${action}`, { method: 'POST' });
+}
