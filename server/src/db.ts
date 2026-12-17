@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import bcrypt from 'bcryptjs';
 import path from 'node:path';
 import fs from 'node:fs';
+import { runInstructorMigrations } from './migrations/m2_instructor.js';
 import { runAdminMigrations } from './migrations/m3_admin.js';
 
 const dataDir = path.resolve(process.cwd(), 'data');
@@ -188,6 +189,7 @@ export function initDatabase(): void {
     );
   `);
 
+  runInstructorMigrations(db);
   runAdminMigrations(db);
   seedIfEmpty();
 }

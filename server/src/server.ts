@@ -9,6 +9,7 @@ import certificatesRoutes from './routes/certificates.js';
 import promosRoutes from './routes/promos.js';
 import payoutsRoutes from './routes/payouts.js';
 import analyticsRoutes from './routes/analytics.js';
+import instructorRoutes from './routes/instructor/index.js';
 import adminRoutes from './routes/admin/index.js';
 
 initDatabase();
@@ -31,6 +32,7 @@ app.use('/api/certificates', certificatesRoutes);
 app.use('/api/promos', promosRoutes);
 app.use('/api/payouts', payoutsRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/instructor', instructorRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.listen(PORT, () => {
