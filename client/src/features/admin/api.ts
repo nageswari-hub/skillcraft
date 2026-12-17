@@ -181,3 +181,22 @@ export function generateBulkPromos(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface PromoRedemption {
+  enrollment_id: number;
+  student_name: string;
+  student_email: string;
+  course_title: string;
+  cohort_title: string;
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  enrolled_at: string;
+}
+
+export function fetchPromoRedemptions(promoId: number): Promise<{
+  promo: { id: number; code: string; used_count: number; max_uses: number };
+  redemptions: PromoRedemption[];
+}> {
+  return apiFetch(`/api/admin/promos/${promoId}/redemptions`);
+}
