@@ -13,6 +13,7 @@ import { PromoRedemptionsDrawer } from '../features/admin/PromoRedemptionsDrawer
 import { RefundsTab } from '../features/admin/RefundsTab';
 import { FeeTiersPanel } from '../features/admin/FeeTiersPanel';
 import { PayoutRequestsTable } from '../features/admin/PayoutRequestsTable';
+import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedgerPanel';
 
 interface PromoCode {
   id: number;
@@ -312,6 +313,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
             onRefresh={loadAll}
           />
           <FeeTiersPanel instructors={instructorSummaries} courses={courses} />
+          <ReconciliationLedgerPanel />
         </div>
       )}
 
