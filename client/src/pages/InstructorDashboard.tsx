@@ -1,3 +1,5 @@
+import { AssignmentRubric, RubricFields, rubricError } from '../features/instructor/grading/RubricBuilder';
+import { saveRubric, type RubricCriterion } from '../features/instructor/api';
 import { SessionResources } from '../features/instructor/workshops/SessionResources';
 import { AtRiskStudents } from '../features/instructor/cohorts/AtRiskStudents';
 import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
@@ -464,15 +466,31 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
+  const [criteria, setCriteria] = useState<RubricCriterion[]>([]);
+  const [pendingAssignment, setPendingAssignment] = useState<number>();
+  const [creating, setCreating] = useState(false);
+
   const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creating || (criteria.length && rubricError(criteria))) return;
+    setCreating(true);
+    let id = pendingAssignment;
     try {
-      await apiFetch('/api/assignments', { method: 'POST', body: JSON.stringify(newAssignment) });
-      setBanner({ type: 'ok', text: `Created assignment "${newAssignment.title}"` });
+      if (!id) {
+        const created = await apiFetch<{ id: number }>('/api/assignments', { method: 'POST', body: JSON.stringify(newAssignment) });
+        id = created.id;
+      }
+      if (criteria.length) await saveRubric(id, criteria);
+      setBanner({ type: 'ok', text: `Created assignment "${newAssignment.title}"${criteria.length ? ' and saved rubric' : ''}.` });
+      setPendingAssignment(undefined);
+      setCriteria([]);
       setNewAssignment({ ...newAssignment, title: '', description: '' });
       await loadAll();
     } catch (err) {
+      if (id) setPendingAssignment(id);
       setBanner({ type: 'err', text: (err as Error).message });
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -1062,7 +1080,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           <form onSubmit={handleCreateAssignment} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
             <h2 className="text-base font-bold text-slate-900">Create Assignment</h2>
             <div className="grid sm:grid-cols-4 gap-3">
-              <select
+              <select disabled={creating || !!pendingAssignment}
                 value={newAssignment.cohort_id}
                 onChange={(e) => setNewAssignment({ ...newAssignment, cohort_id: Number(e.target.value) })}
                 className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
@@ -1073,33 +1091,39 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   </option>
                 ))}
               </select>
-              <input
+              <input disabled={creating || !!pendingAssignment}
                 required
                 placeholder="Assignment Title"
                 value={newAssignment.title}
                 onChange={(e) => setNewAssignment({ ...newAssignment, title: e.target.value })}
                 className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
-              <input
+              <input disabled={creating || !!pendingAssignment}
                 type="date"
                 value={newAssignment.due_date}
                 onChange={(e) => setNewAssignment({ ...newAssignment, due_date: e.target.value })}
                 className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
               <button
-                type="submit"
+                type="submit" disabled={creating || (!!criteria.length && !!rubricError(criteria))}
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
               >
-                Add Assignment
+                {creating ? 'Saving...' : pendingAssignment ? (criteria.length ? 'Retry Save Rubric' : 'Finish') : criteria.length ? 'Add Assignment & Save Rubric' : 'Add Assignment'}
               </button>
             </div>
             <input
               required
-              placeholder="Assignment prompt / rubric instructions..."
+              disabled={creating || !!pendingAssignment} placeholder="Assignment prompt / rubric instructions..."
               value={newAssignment.description}
               onChange={(e) => setNewAssignment({ ...newAssignment, description: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
+            {user?.role === 'instructor' && (
+              <fieldset disabled={creating} className="space-y-2">
+                {pendingAssignment && <p role="alert" className="text-sm text-amber-800">Assignment created. Retry saving the rubric or remove all criteria to finish without it.</p>}
+                <RubricFields rows={criteria} onChange={setCriteria} />
+              </fieldset>
+            )}
           </form>
 
           {assignments.map((a) => (
@@ -1111,6 +1135,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 <h3 className="text-lg font-bold text-slate-900">{a.title}</h3>
               </div>
 
+              {user?.role === 'instructor' && <AssignmentRubric assignmentId={a.id} />}
               {a.submissions.length === 0 ? (
                 <div className="text-sm text-slate-500">No student submissions yet.</div>
               ) : (
