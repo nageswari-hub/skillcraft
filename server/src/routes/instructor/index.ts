@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
+import qaRoutes from './qa.js';
 import pollRoutes from './polls.js';
 import rotateCodeRoutes from './rotateCode.js';
 import waitlistRoutes from './waitlist.js';
@@ -68,6 +69,7 @@ router.route('/courses/:id/meta')
     res.json(row);
   });
 
+router.use(qaRoutes);
 router.use(rotateCodeRoutes);
 router.use(waitlistRoutes);
 router.use(batchRoutes);
