@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { MessageCircle, Reply, Send } from 'lucide-react';
 import { formatDateTime } from '../../lib/api';
-import { createStudentModuleComment, fetchStudentModuleComments } from './api';
+import { createStudentModuleComment, fetchStudentModuleComments, notifyStudentActivityChanged } from './api';
 import type { StudentModuleThread } from './api';
 
 interface ModuleDiscussionProps {
@@ -48,6 +48,7 @@ export const ModuleDiscussion: React.FC<ModuleDiscussionProps> = ({ moduleId, co
     setError('');
     try {
       await createStudentModuleComment(moduleId, cohortId, text.trim(), parentId);
+      notifyStudentActivityChanged();
       if (parentId === undefined) setQuestion('');
       else {
         setReply('');

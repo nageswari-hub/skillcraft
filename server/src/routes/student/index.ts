@@ -4,6 +4,7 @@ import notesRoutes from './notes.js';
 import calendarRoutes from './calendar.js';
 import profileRoutes from './profile.js';
 import moduleCommentsRoutes from './moduleComments.js';
+import streakRoutes from './streak.js';
 
 const router = Router();
 
@@ -23,5 +24,6 @@ router.use('/notes', notesRoutes);
 router.use('/calendar.ics', calendarRoutes);
 router.use('/profile', profileRoutes);
 router.use('/modules', moduleCommentsRoutes);
+router.use('/streak', streakRoutes);
 
 export default router;

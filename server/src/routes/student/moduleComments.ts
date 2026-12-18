@@ -2,6 +2,7 @@ import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
+import { recordStudentActivity } from '../../studentActivity.js';
 
 const router = Router();
 
@@ -150,6 +151,7 @@ router.post('/:moduleId/comments', (req: AuthRequest, res) => {
     )
     .run(moduleId, cohortId, req.user!.id, parentId ?? null, commentText, parentId === undefined ? 1 : 0);
 
+  recordStudentActivity(req.user!.id, 'lesson_discussion', Number(result.lastInsertRowid));
   res.status(201).json({ id: Number(result.lastInsertRowid) });
 });
 

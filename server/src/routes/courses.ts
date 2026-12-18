@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
 import { AuthRequest, optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
+import { recordStudentActivity } from '../studentActivity.js';
 
 const router = Router();
 
@@ -405,6 +406,9 @@ router.post('/enrollments/:enrollmentId/modules/:moduleId/toggle', requireAuth, 
       nextVal ? new Date().toISOString() : null,
       existing.id
     );
+    if (nextVal) {
+      recordStudentActivity(req.user!.id, 'module_completed', `${enrollmentId}:${moduleId}`);
+    }
     res.json({ completed: Boolean(nextVal) });
   } else {
     db.prepare('INSERT INTO module_progress (enrollment_id, module_id, completed, completed_at) VALUES (?, ?, 1, ?)').run(
@@ -412,6 +416,7 @@ router.post('/enrollments/:enrollmentId/modules/:moduleId/toggle', requireAuth, 
       moduleId,
       new Date().toISOString()
     );
+    recordStudentActivity(req.user!.id, 'module_completed', `${enrollmentId}:${moduleId}`);
     res.json({ completed: true });
   }
 });

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import { db } from '../db.js';
 import { AuthRequest, requireAuth, requireRole } from '../middleware/auth.js';
+import { recordStudentActivity } from '../studentActivity.js';
 
 const router = Router();
 
@@ -123,6 +124,7 @@ router.post('/:id/checkin', requireAuth, (req: AuthRequest, res) => {
      ON CONFLICT(session_id, student_id) DO UPDATE SET status = 'present', checked_in_at = datetime('now')`
   ).run(sessionId, req.user!.id);
 
+  recordStudentActivity(req.user!.id, 'session_attended', sessionId);
   res.json({ ok: true, message: 'Checked in successfully!' });
 });
 

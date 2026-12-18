@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db.js';
 import { AuthRequest, requireAuth, requireRole } from '../middleware/auth.js';
+import { recordStudentActivity } from '../studentActivity.js';
 
 const router = Router();
 
@@ -106,6 +107,7 @@ router.post('/:id/submit', requireAuth, (req: AuthRequest, res) => {
      DO UPDATE SET submission_url = excluded.submission_url, notes = excluded.notes, submitted_at = datetime('now'), status = 'submitted'`
   ).run(assignmentId, req.user!.id, submissionUrl, notes);
 
+  recordStudentActivity(req.user!.id, 'assignment_submitted', assignmentId);
   res.status(201).json({ ok: true });
 });
 
@@ -157,6 +159,7 @@ router.post('/submissions/:id/peer-review', requireAuth, (req: AuthRequest, res)
      DO UPDATE SET rating = excluded.rating, score = excluded.score, feedback = excluded.feedback, created_at = datetime('now')`
   ).run(submissionId, req.user!.id, rating, score, feedback);
 
+  recordStudentActivity(req.user!.id, 'peer_reviewed', submissionId);
   res.status(201).json({ ok: true });
 });
 
