@@ -174,4 +174,30 @@ export function runAdminMigrations(db: DatabaseSync): void {
       created_at TEXT DEFAULT (datetime('now'))
     );
   `);
+
+  // PR #17: Content Moderation & Reports Queue
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_moderation_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      content_type TEXT NOT NULL CHECK(content_type IN ('comment', 'peer_review', 'submission', 'announcement')),
+      content_id TEXT NOT NULL,
+      excerpt TEXT NOT NULL,
+      reporter_name TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'hidden', 'dismissed')),
+      resolution_note TEXT NOT NULL DEFAULT '',
+      resolved_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      resolved_at TEXT
+    );
+  `);
+
+  const modCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_moderation_reports').get() as { cnt: number }).cnt;
+  if (modCnt === 0) {
+    const insMod = db.prepare(
+      'INSERT INTO admin_moderation_reports (content_type, content_id, excerpt, reporter_name, reason, status) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insMod.run('peer_review', '4', 'Short low-effort review link spam in Cohort #4.', 'Priya Nair', 'Spam / off-topic link', 'open');
+    insMod.run('comment', '12', 'Posted promotional discount URL inside Week 2 thread.', 'Rohan Kulkarni', 'Unsolicited self-promotion', 'open');
+  }
 }

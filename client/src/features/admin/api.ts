@@ -394,3 +394,32 @@ export function updateCertStatusWithReason(
     body: JSON.stringify({ status, reason }),
   });
 }
+
+export interface ModerationReport {
+  id: number;
+  content_type: 'comment' | 'peer_review' | 'submission' | 'announcement';
+  content_id: string;
+  excerpt: string;
+  reporter_name: string;
+  reason: string;
+  status: 'open' | 'hidden' | 'dismissed';
+  resolution_note: string;
+  resolved_by: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export function fetchModerationReports(status: 'open' | 'all' = 'all'): Promise<{ reports: ModerationReport[] }> {
+  return apiFetch(`/api/admin/moderation?status=${status}`);
+}
+
+export function resolveModerationReport(
+  id: number,
+  status: 'hidden' | 'dismissed',
+  resolution_note: string
+): Promise<{ ok: boolean; status: string }> {
+  return apiFetch(`/api/admin/moderation/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, resolution_note }),
+  });
+}
