@@ -147,5 +147,21 @@ export function runStudentMigrations(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_student_waitlists_cohort
       ON student_waitlists(cohort_id, created_at, id);
+
+    CREATE TABLE IF NOT EXISTS student_transfer_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      source_enrollment_id INTEGER NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE,
+      source_cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+      target_cohort_id INTEGER REFERENCES cohorts(id) ON DELETE SET NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'approved', 'rejected')),
+      requested_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_student_transfer_pending
+      ON student_transfer_requests(source_enrollment_id)
+      WHERE status = 'pending';
   `);
 }

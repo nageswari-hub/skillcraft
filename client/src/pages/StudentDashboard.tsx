@@ -32,11 +32,13 @@ import {
   fetchStudentPeerQueue,
   fetchStudentReviewVotes,
   fetchStudentSubmissionLinks,
+  fetchStudentTransferRequests,
   fetchStudentWaitlist,
   fetchStudentRsvps,
   joinStudentWaitlist,
   leaveStudentWaitlist,
   notifyStudentActivityChanged,
+  requestStudentTransfer,
   replaceStudentSubmissionLinks,
   saveStudentAssignmentDraft,
   toggleStudentReviewVote,
@@ -47,6 +49,7 @@ import type {
   StudentPeerQueueItem,
   StudentReviewVote,
   StudentSubmissionLink,
+  StudentTransferRequest,
 } from '../features/student/api';
 import type { StudentSessionRsvp } from '../features/student/api';
 
@@ -221,6 +224,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [catalog, setCatalog] = useState<CatalogCourse[]>([]);
   const [waitlistedCohorts, setWaitlistedCohorts] = useState<Record<number, true>>({});
   const [waitlistSaving, setWaitlistSaving] = useState<number | null>(null);
+  const [transferRequests, setTransferRequests] = useState<Record<number, StudentTransferRequest>>({});
+  const [transferSaving, setTransferSaving] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -257,7 +262,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes, voteRes, waitlistRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes, voteRes, waitlistRes, transferRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
@@ -269,6 +274,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         fetchStudentPeerQueue(),
         fetchStudentReviewVotes(),
         fetchStudentWaitlist(),
+        fetchStudentTransferRequests(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
@@ -280,6 +286,13 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       const waitlisted: Record<number, true> = {};
       for (const entry of waitlistRes.waitlist) waitlisted[entry.cohort_id] = true;
       setWaitlistedCohorts(waitlisted);
+      const latestTransferRequests: Record<number, StudentTransferRequest> = {};
+      for (const request of transferRes.requests) {
+        if (!latestTransferRequests[request.source_enrollment_id]) {
+          latestTransferRequests[request.source_enrollment_id] = request;
+        }
+      }
+      setTransferRequests(latestTransferRequests);
       setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
       const linksByAssignment: Record<number, StudentSubmissionLink[]> = {};
       for (const link of linkRes.links) {
@@ -623,6 +636,22 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
     }
   };
 
+  const handleDeferralRequest = async (enrollmentId: number) => {
+    setTransferSaving(enrollmentId);
+    try {
+      const request = await requestStudentTransfer(enrollmentId);
+      setBanner({
+        type: 'ok',
+        text: `Deferral request sent for ${request.target_cohort_title}.`,
+      });
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setTransferSaving(null);
+    }
+  };
+
   const liveSessionsCount = sessions.filter((s) => s.status === 'live').length;
 
   return (
@@ -778,6 +807,22 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                           >
                             View Cert ({enr.cert_code})
                           </Link>
+                        )}
+                        {enr.cohort_status !== 'completed' && (
+                          transferRequests[enr.id]?.status === 'pending' ? (
+                            <p className="mt-2.5 text-center text-xs font-semibold text-white/90">
+                              Deferral requested: {transferRequests[enr.id].target_cohort_title}
+                            </p>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={transferSaving === enr.id}
+                              onClick={() => void handleDeferralRequest(enr.id)}
+                              className="mt-2.5 w-full rounded-lg border border-white/50 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {transferSaving === enr.id ? 'Sending request...' : 'Request deferral to next cohort'}
+                            </button>
+                          )
                         )}
                       </div>
                     </div>
