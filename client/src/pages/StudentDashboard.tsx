@@ -32,7 +32,10 @@ import {
   fetchStudentPeerQueue,
   fetchStudentReviewVotes,
   fetchStudentSubmissionLinks,
+  fetchStudentWaitlist,
   fetchStudentRsvps,
+  joinStudentWaitlist,
+  leaveStudentWaitlist,
   notifyStudentActivityChanged,
   replaceStudentSubmissionLinks,
   saveStudentAssignmentDraft,
@@ -216,6 +219,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [voteSaving, setVoteSaving] = useState<number | null>(null);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [catalog, setCatalog] = useState<CatalogCourse[]>([]);
+  const [waitlistedCohorts, setWaitlistedCohorts] = useState<Record<number, true>>({});
+  const [waitlistSaving, setWaitlistSaving] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -252,7 +257,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes, voteRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes, voteRes, waitlistRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
@@ -263,6 +268,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         fetchStudentSubmissionLinks(),
         fetchStudentPeerQueue(),
         fetchStudentReviewVotes(),
+        fetchStudentWaitlist(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
@@ -271,6 +277,9 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       setReviewVotes(Object.fromEntries(voteRes.votes.map((vote) => [vote.review_id, vote])));
       setCertificates(certRes.certificates);
       setCatalog(catRes.courses);
+      const waitlisted: Record<number, true> = {};
+      for (const entry of waitlistRes.waitlist) waitlisted[entry.cohort_id] = true;
+      setWaitlistedCohorts(waitlisted);
       setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
       const linksByAssignment: Record<number, StudentSubmissionLink[]> = {};
       for (const link of linkRes.links) {
@@ -593,6 +602,24 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       await loadAll();
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleWaitlistToggle = async (cohortId: number) => {
+    setWaitlistSaving(cohortId);
+    try {
+      if (waitlistedCohorts[cohortId]) {
+        await leaveStudentWaitlist(cohortId);
+        setBanner({ type: 'ok', text: 'You left the cohort waitlist.' });
+      } else {
+        await joinStudentWaitlist(cohortId);
+        setBanner({ type: 'ok', text: 'You joined the cohort waitlist.' });
+      }
+      await loadAll();
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setWaitlistSaving(null);
     }
   };
 
@@ -1512,6 +1539,23 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                               <span className="block text-center py-2 rounded-xl bg-slate-200 text-slate-500 text-xs font-semibold">
                                 Cohort Completed
                               </span>
+                            ) : ch.enrolled_count >= ch.capacity ? (
+                              <button
+                                type="button"
+                                disabled={waitlistSaving === ch.id}
+                                onClick={() => void handleWaitlistToggle(ch.id)}
+                                className={`w-full py-2 rounded-xl text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                                  waitlistedCohorts[ch.id]
+                                    ? 'border border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                                    : 'bg-amber-500 text-white hover:bg-amber-600'
+                                }`}
+                              >
+                                {waitlistSaving === ch.id
+                                  ? 'Updating waitlist...'
+                                  : waitlistedCohorts[ch.id]
+                                    ? 'Leave Waitlist'
+                                    : 'Join Waitlist'}
+                              </button>
                             ) : (
                               <button
                                 onClick={() => {

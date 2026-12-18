@@ -70,6 +70,27 @@ export function toggleStudentReviewVote(
   });
 }
 
+export interface StudentWaitlistEntry {
+  cohort_id: number;
+  created_at: string;
+}
+
+export function fetchStudentWaitlist(): Promise<{ waitlist: StudentWaitlistEntry[] }> {
+  return apiFetch<{ waitlist: StudentWaitlistEntry[] }>('/api/student/waitlist');
+}
+
+export function joinStudentWaitlist(cohortId: number): Promise<{ ok: boolean; cohort_id: number }> {
+  return apiFetch<{ ok: boolean; cohort_id: number }>(`/api/student/waitlist/${cohortId}`, {
+    method: 'POST',
+  });
+}
+
+export function leaveStudentWaitlist(cohortId: number): Promise<{ ok: boolean; cohort_id: number }> {
+  return apiFetch<{ ok: boolean; cohort_id: number }>(`/api/student/waitlist/${cohortId}`, {
+    method: 'DELETE',
+  });
+}
+
 export interface StudentSessionBookmark {
   id: number;
   session_id: number;
