@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
+import duplicateRoutes from './duplicates.js';
 import announcementRoutes from './announcements.js';
 import rubricGradeRoutes from './rubricGrade.js';
 import rubricRoutes from './rubrics.js';
@@ -75,6 +76,7 @@ router.route('/courses/:id/meta')
     res.json(row);
   });
 
+router.use(duplicateRoutes);
 router.use(announcementRoutes);
 router.use(rubricGradeRoutes);
 router.use(rubricRoutes);

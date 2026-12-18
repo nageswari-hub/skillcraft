@@ -1,4 +1,5 @@
 import { RubricGradingDrawer } from '../features/instructor/grading/RubricGradingDrawer';
+import { DuplicateCheck } from '../features/instructor/grading/DuplicateCheck';
 import { Announcements } from '../features/instructor/cohorts/Announcements';
 import { AssignmentRubric, RubricFields, rubricError } from '../features/instructor/grading/RubricBuilder';
 import { saveRubric, type RubricCriterion } from '../features/instructor/api';
@@ -1140,12 +1141,11 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
               </div>
 
               {user?.role === 'instructor' && <AssignmentRubric assignmentId={a.id} />}
-              {a.submissions.length === 0 ? (
-                <div className="text-sm text-slate-500">No student submissions yet.</div>
-              ) : (
-                <div className="space-y-3">
-                  {a.submissions.map((sub) => (
-                    <div key={sub.id} className="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
+              <div className="space-y-3">
+                <DuplicateCheck assignmentId={a.id} submissions={a.submissions} enabled={user?.role === 'instructor'}>
+                  {(sub, flagged) => (
+                    <div key={sub.id} className={`rounded-xl border p-4 space-y-3 ${flagged ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50/50'}`}>
+                      {flagged && <span className="inline-block rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">Matching URL &middot; Review suggested</span>}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className="font-bold text-sm text-slate-900">{sub.student_name}</span>
@@ -1225,9 +1225,9 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                         </button>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
+                  )}
+                </DuplicateCheck>
+              </div>
             </div>
           ))}
         </div>

@@ -280,3 +280,15 @@ export function saveRubricGrade(id: number, grade: {
     method: 'POST', body: JSON.stringify(grade),
   });
 }
+
+export interface DuplicateReport {
+  duplicateCount: number;
+  groups: Array<{
+    normalizedUrl: string;
+    submissions: Array<{ submissionId: number; studentName: string; url: string }>;
+  }>;
+}
+
+export function detectDuplicates(id: number) {
+  return apiFetch<DuplicateReport>(`/api/instructor/assignments/${id}/duplicates`);
+}
