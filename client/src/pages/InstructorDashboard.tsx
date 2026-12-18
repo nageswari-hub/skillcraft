@@ -1,3 +1,4 @@
+import { RevenueBreakdown } from '../features/instructor/payouts/RevenueBreakdown';
 import { PromotionalLinks } from '../features/instructor/payouts/PromotionalLinks';
 import { PeerReviewMatcher } from '../features/instructor/grading/PeerReviewMatcher';
 import { RubricGradingDrawer } from '../features/instructor/grading/RubricGradingDrawer';
@@ -1274,6 +1275,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
             </div>
           )}
 
+          {user.role === 'instructor' && <RevenueBreakdown courses={courses} />}
           {user.role === 'instructor' && <PromotionalLinks />}
 
           {user.role === 'instructor' && (

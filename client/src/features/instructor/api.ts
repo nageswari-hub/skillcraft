@@ -377,3 +377,38 @@ export function createCampaignLink(cohortId: number, campaignName: string) {
 export function setCampaignStatus(id: number, status: 'active' | 'inactive') {
   return apiFetch(`${campaignPath}/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
 }
+
+export interface RevenueFilters {
+  courseId: string;
+  cohortId: string;
+  startDate: string;
+  endDate: string;
+}
+
+interface RevenueTotals {
+  paidEnrollments: number;
+  grossCents: number;
+  discountCents: number;
+  refundCents: number;
+  netCents: number;
+  instructorCents: number;
+}
+
+export interface RevenueBreakdownData {
+  currency: 'USD';
+  totals: RevenueTotals;
+  rows: Array<RevenueTotals & {
+    courseId: number;
+    courseName: string;
+    cohortId: number;
+    cohortName: string;
+  }>;
+}
+
+export function fetchRevenueBreakdown(filters: RevenueFilters, signal: AbortSignal) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) query.set(key, value);
+  }
+  return apiFetch<RevenueBreakdownData>(`/api/instructor/revenue/breakdown?${query}`, { signal });
+}
