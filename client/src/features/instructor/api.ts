@@ -176,23 +176,33 @@ export function moderateQuestion(id: number, questionId: number, change: { pinne
   );
 }
 
-export async function downloadAttendance(sessionId: number) {
+async function downloadReport(path: string, filename: string, mime: string, label: string) {
   const { token } = getStoredAuth();
-  if (!token) throw new Error('Sign in to download attendance.');
-  const response = await fetch(`/api/instructor/sessions/${sessionId}/export.csv`, {
+  if (!token) throw new Error(`Sign in to download ${label}.`);
+  const response = await fetch(path, {
     headers: { Authorization: `Bearer ${token}` },
   });
-  if (!response.ok || !response.headers.get('content-type')?.includes('text/csv')) {
-    throw new Error('Could not export attendance. Please retry.');
+  if (!response.ok || !response.headers.get('content-type')?.includes(mime)) {
+    throw new Error(`Could not download ${label}. Please retry.`);
   }
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = `attendance-${sessionId}.csv`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export function downloadAttendance(sessionId: number) {
+  return downloadReport(`/api/instructor/sessions/${sessionId}/export.csv`,
+    `attendance-${sessionId}.csv`, 'text/csv', 'attendance');
+}
+
+export function downloadPayoutStatement(id: number) {
+  return downloadReport(`/api/instructor/payouts/${id}/statement.pdf`,
+    `skillcraft-payout-${id}.pdf`, 'application/pdf', 'the payout statement');
 }
 
 export interface AtRiskReport {
