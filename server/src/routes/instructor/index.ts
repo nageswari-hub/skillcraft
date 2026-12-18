@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '../../db.js';
 import announcementRoutes from './announcements.js';
 import peerRoutes from './peerPairs.js';
+import macroRoutes from './feedbackMacros.js';
 import rubricGradeRoutes from './rubricGrade.js';
 import rubricRoutes from './rubrics.js';
 import resourceRoutes from './resources.js';
@@ -78,6 +79,7 @@ router.route('/courses/:id/meta')
 
 router.use(announcementRoutes);
 router.use(peerRoutes);
+router.use(macroRoutes);
 router.use(rubricGradeRoutes);
 router.use(rubricRoutes);
 router.use(resourceRoutes);

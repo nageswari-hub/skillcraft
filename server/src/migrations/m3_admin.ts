@@ -174,4 +174,103 @@ export function runAdminMigrations(db: DatabaseSync): void {
       created_at TEXT DEFAULT (datetime('now'))
     );
   `);
+
+  // PR #17: Content Moderation & Reports Queue
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_moderation_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      content_type TEXT NOT NULL CHECK(content_type IN ('comment', 'peer_review', 'submission', 'announcement')),
+      content_id TEXT NOT NULL,
+      excerpt TEXT NOT NULL,
+      reporter_name TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'hidden', 'dismissed')),
+      resolution_note TEXT NOT NULL DEFAULT '',
+      resolved_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      resolved_at TEXT
+    );
+  `);
+
+  const modCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_moderation_reports').get() as { cnt: number }).cnt;
+  if (modCnt === 0) {
+    const insMod = db.prepare(
+      'INSERT INTO admin_moderation_reports (content_type, content_id, excerpt, reporter_name, reason, status) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insMod.run('peer_review', '4', 'Short low-effort review link spam in Cohort #4.', 'Priya Nair', 'Spam / off-topic link', 'open');
+    insMod.run('comment', '12', 'Posted promotional discount URL inside Week 2 thread.', 'Rohan Kulkarni', 'Unsolicited self-promotion', 'open');
+  }
+
+  // PR #18: Platform Announcements & Banners
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_banners (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'info' CHECK(severity IN ('info', 'warning', 'maintenance')),
+      active INTEGER NOT NULL DEFAULT 1,
+      cta_label TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const banCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_banners').get() as { cnt: number }).cnt;
+  if (banCnt === 0) {
+    db.prepare(
+      'INSERT INTO admin_banners (title, message, severity, active, cta_label, created_by) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(
+      'Cohort #5 Early Bird Open',
+      'Use code EARLY25 for 25% off upcoming January 2027 live cohorts.',
+      'info',
+      1,
+      'Browse Cohorts',
+      'Sophia Chen'
+    );
+  }
+
+  // PR #19: Webhook Endpoints & Delivery Log
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_webhooks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      url TEXT NOT NULL,
+      event_topic TEXT NOT NULL DEFAULT 'enrollment.created',
+      secret_preview TEXT NOT NULL DEFAULT 'whsec_***',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS admin_webhook_deliveries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      webhook_id INTEGER NOT NULL REFERENCES admin_webhooks(id) ON DELETE CASCADE,
+      event_topic TEXT NOT NULL,
+      status_code INTEGER NOT NULL DEFAULT 200,
+      response_ms INTEGER NOT NULL DEFAULT 42,
+      payload_preview TEXT NOT NULL DEFAULT '{}',
+      delivered_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const whCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_webhooks').get() as { cnt: number }).cnt;
+  if (whCnt === 0) {
+    db.prepare('INSERT INTO admin_webhooks (url, event_topic, secret_preview, active) VALUES (?, ?, ?, 1)').run(
+      'https://hooks.skillcraft.io/events/crm-sync',
+      'enrollment.created',
+      'whsec_89a4'
+    );
+  }
+
+  // PR #20: Scoped API Key Manager
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_api_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      label TEXT NOT NULL,
+      key_prefix TEXT NOT NULL,
+      key_hash TEXT NOT NULL,
+      scopes TEXT NOT NULL DEFAULT 'read:analytics',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      revoked_at TEXT
+    );
+  `);
 }
