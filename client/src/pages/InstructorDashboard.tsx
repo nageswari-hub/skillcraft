@@ -1,3 +1,4 @@
+import { PeerReviewMatcher } from '../features/instructor/grading/PeerReviewMatcher';
 import { RubricGradingDrawer } from '../features/instructor/grading/RubricGradingDrawer';
 import { Announcements } from '../features/instructor/cohorts/Announcements';
 import { AssignmentRubric, RubricFields, rubricError } from '../features/instructor/grading/RubricBuilder';
@@ -1140,6 +1141,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
               </div>
 
               {user?.role === 'instructor' && <AssignmentRubric assignmentId={a.id} />}
+              {user?.role === 'instructor' && <PeerReviewMatcher assignmentId={a.id} />}
               {a.submissions.length === 0 ? (
                 <div className="text-sm text-slate-500">No student submissions yet.</div>
               ) : (
