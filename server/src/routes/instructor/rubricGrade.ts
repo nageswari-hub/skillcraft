@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { courseAccess } from './teachingAssistants.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 import { readRubric, rubricVersion as versionOf } from './rubrics.js';
@@ -38,7 +39,7 @@ router.post('/submissions/:id/rubric-grade', (req: AuthRequest, res, next) => {
       JOIN cohorts ch ON ch.id = a.cohort_id JOIN courses c ON c.id = ch.course_id
       JOIN enrollments e ON e.cohort_id = ch.id AND e.student_id = s.student_id
       JOIN users u ON u.id = s.student_id AND u.role = 'student'
-      WHERE s.id = ? AND c.instructor_id = ?
+      WHERE s.id = ? AND ${courseAccess('grading')}
     `).get(id, owner);
     if (!submission) return reject(404, 'Eligible submission not found.');
     if (submission.status !== 'submitted' || (submittedAt && submission.submitted_at !== submittedAt)) {

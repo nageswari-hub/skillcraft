@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { courseAccess } from './teachingAssistants.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
@@ -19,7 +20,7 @@ router.patch('/courses/:id/reorder', (req: AuthRequest, res, next) => {
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const owned = db.prepare('SELECT 1 FROM courses WHERE id = ? AND instructor_id = ?')
+    const owned = db.prepare(`SELECT 1 FROM courses c WHERE c.id = ? AND ${courseAccess('management')}`)
       .get(courseId, req.user!.id);
     if (!owned) {
       db.exec('ROLLBACK');

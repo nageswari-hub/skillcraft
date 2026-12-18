@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
+import { courseAccess } from './teachingAssistants.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
@@ -32,7 +33,7 @@ router.use(path, (req: AuthRequest, res, next) => {
   }
   const owned = db.prepare(`
     SELECT 1 FROM assignments a JOIN cohorts ch ON ch.id = a.cohort_id
-    JOIN courses c ON c.id = ch.course_id WHERE a.id = ? AND c.instructor_id = ?
+    JOIN courses c ON c.id = ch.course_id WHERE a.id = ? AND ${courseAccess(req.method === 'GET' ? 'grading' : 'management')}
   `).get(id, req.user!.id);
   if (!owned) {
     res.status(404).json({ error: 'Assignment not found.' });
