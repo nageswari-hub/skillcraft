@@ -563,3 +563,12 @@ export async function downloadDbSnapshot(): Promise<string> {
   if (!res.ok) throw new Error('Failed to export database snapshot');
   return res.text();
 }
+
+export async function downloadUserGdprJson(userId: number): Promise<string> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch(`/api/admin/users/${userId}/export.json`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error('Failed to export GDPR user package');
+  return res.text();
+}

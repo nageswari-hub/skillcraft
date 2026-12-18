@@ -177,4 +177,47 @@ router.get('/:id/timeline', (req, res) => {
   res.json({ user, events });
 });
 
+router.get('/:id/export.json', (req: AuthRequest, res) => {
+  const userId = Number(req.params.id);
+  const profile = db
+    .prepare('SELECT id, name, email, role, avatar_initials, bio, created_at FROM users WHERE id = ?')
+    .get(userId);
+  if (!profile) {
+    res.status(404).json({ error: 'User not found' });
+    return;
+  }
+
+  const enrollments = db.prepare('SELECT * FROM enrollments WHERE student_id = ?').all(userId);
+  const attendance = db.prepare('SELECT * FROM attendance WHERE student_id = ?').all(userId);
+  const submissions = db.prepare('SELECT * FROM submissions WHERE student_id = ?').all(userId);
+  const peerReviews = db.prepare('SELECT * FROM peer_reviews WHERE reviewer_id = ?').all(userId);
+  const certificates = db.prepare('SELECT * FROM certificates WHERE student_id = ?').all(userId);
+  const payouts = db.prepare('SELECT * FROM payouts WHERE instructor_id = ?').all(userId);
+
+  logAdminAction({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'GDPR_USER_EXPORTED',
+    targetType: 'user',
+    targetId: userId,
+  });
+
+  const payload = {
+    exported_at: new Date().toISOString(),
+    gdpr_subject_id: userId,
+    profile,
+    enrollments,
+    attendance,
+    submissions,
+    peer_reviews: peerReviews,
+    certificates,
+    payouts,
+  };
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="skillcraft-gdpr-user-${userId}.json"`);
+  res.send(JSON.stringify(payload, null, 2));
+});
+
 export default router;
