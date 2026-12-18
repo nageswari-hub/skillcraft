@@ -34,6 +34,59 @@ export interface StudentSessionRsvp {
   remind_me: number;
 }
 
+export interface StudentSessionBookmark {
+  id: number;
+  session_id: number;
+  timestamp_seconds: number;
+  note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export function fetchStudentSessionBookmarks(
+  sessionId: number
+): Promise<{ bookmarks: StudentSessionBookmark[] }> {
+  return apiFetch<{ bookmarks: StudentSessionBookmark[] }>(
+    `/api/student/sessions/${sessionId}/bookmarks`
+  );
+}
+
+export function createStudentSessionBookmark(
+  sessionId: number,
+  timestamp_seconds: number,
+  note: string
+): Promise<{ bookmark: StudentSessionBookmark }> {
+  return apiFetch<{ bookmark: StudentSessionBookmark }>(`/api/student/sessions/${sessionId}/bookmarks`, {
+    method: 'POST',
+    body: JSON.stringify({ timestamp_seconds, note }),
+  });
+}
+
+export function updateStudentSessionBookmark(
+  sessionId: number,
+  bookmarkId: number,
+  timestamp_seconds: number,
+  note: string
+): Promise<{ bookmark: StudentSessionBookmark }> {
+  return apiFetch<{ bookmark: StudentSessionBookmark }>(
+    `/api/student/sessions/${sessionId}/bookmarks/${bookmarkId}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ timestamp_seconds, note }),
+    }
+  );
+}
+
+export function deleteStudentSessionBookmark(
+  sessionId: number,
+  bookmarkId: number
+): Promise<{ ok: boolean; id: number }> {
+  return apiFetch<{ ok: boolean; id: number }>(
+    `/api/student/sessions/${sessionId}/bookmarks/${bookmarkId}`,
+    { method: 'DELETE' }
+  );
+}
+
 export function fetchStudentRsvps(): Promise<{ rsvps: StudentSessionRsvp[] }> {
   return apiFetch<{ rsvps: StudentSessionRsvp[] }>('/api/student/rsvp');
 }

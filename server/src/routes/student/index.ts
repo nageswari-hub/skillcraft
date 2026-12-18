@@ -7,6 +7,7 @@ import moduleCommentsRoutes from './moduleComments.js';
 import streakRoutes from './streak.js';
 import rsvpRoutes from './rsvp.js';
 import checkinQrRoutes from './checkinQr.js';
+import sessionBookmarksRoutes from './sessionBookmarks.js';
 
 const router = Router();
 
@@ -29,5 +30,6 @@ router.use('/modules', moduleCommentsRoutes);
 router.use('/streak', streakRoutes);
 router.use('/rsvp', rsvpRoutes);
 router.use('/checkin-qr', checkinQrRoutes);
+router.use('/sessions', sessionBookmarksRoutes);
 
 export default router;
