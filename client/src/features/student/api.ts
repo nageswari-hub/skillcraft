@@ -28,6 +28,26 @@ export interface StudentStreakSummary {
   days: StudentActivityDay[];
 }
 
+export interface StudentSessionRsvp {
+  session_id: number;
+  attending: number;
+  remind_me: number;
+}
+
+export function fetchStudentRsvps(): Promise<{ rsvps: StudentSessionRsvp[] }> {
+  return apiFetch<{ rsvps: StudentSessionRsvp[] }>('/api/student/rsvp');
+}
+
+export function updateStudentRsvp(
+  sessionId: number,
+  update: { attending?: boolean; remind_me?: boolean }
+): Promise<{ rsvp: StudentSessionRsvp }> {
+  return apiFetch<{ rsvp: StudentSessionRsvp }>('/api/student/rsvp', {
+    method: 'POST',
+    body: JSON.stringify({ session_id: sessionId, ...update }),
+  });
+}
+
 export function fetchStudentStreak(): Promise<StudentStreakSummary> {
   return apiFetch<StudentStreakSummary>('/api/student/streak');
 }

@@ -5,6 +5,7 @@ import calendarRoutes from './calendar.js';
 import profileRoutes from './profile.js';
 import moduleCommentsRoutes from './moduleComments.js';
 import streakRoutes from './streak.js';
+import rsvpRoutes from './rsvp.js';
 
 const router = Router();
 
@@ -25,5 +26,6 @@ router.use('/calendar.ics', calendarRoutes);
 router.use('/profile', profileRoutes);
 router.use('/modules', moduleCommentsRoutes);
 router.use('/streak', streakRoutes);
+router.use('/rsvp', rsvpRoutes);
 
 export default router;
