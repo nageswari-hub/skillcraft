@@ -27,6 +27,7 @@ import { ModuleDiscussion } from '../features/student/ModuleDiscussion';
 import { StudentStreakCard } from '../features/student/StudentStreakCard';
 import { SessionReplayBookmarks } from '../features/student/SessionReplayBookmarks';
 import {
+  downloadStudentInvoicePdf,
   deleteStudentAssignmentDraft,
   fetchStudentAssignmentDrafts,
   fetchStudentPeerQueue,
@@ -83,6 +84,11 @@ interface Enrollment {
   end_date: string;
   schedule_label: string;
   cohort_status: string;
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  promo_code: string | null;
+  enrolled_at: string | null;
   progress_pct: number;
   completed_count: number;
   total_modules: number;
@@ -234,6 +240,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [waitlistSaving, setWaitlistSaving] = useState<number | null>(null);
   const [transferRequests, setTransferRequests] = useState<Record<number, StudentTransferRequest>>({});
   const [transferSaving, setTransferSaving] = useState<number | null>(null);
+  const [billingOpen, setBillingOpen] = useState<number | null>(null);
+  const [invoiceDownloading, setInvoiceDownloading] = useState<number | null>(null);
   const [referralWallet, setReferralWallet] = useState<StudentReferralWallet | null>(null);
   const [promoWalletSaving, setPromoWalletSaving] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -592,6 +600,17 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
     }
   };
 
+  const handleInvoiceDownload = async (enrollmentId: number) => {
+    setInvoiceDownloading(enrollmentId);
+    try {
+      await downloadStudentInvoicePdf(enrollmentId);
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setInvoiceDownloading(null);
+    }
+  };
+
   const handleValidatePromo = async (promoToApply?: string) => {
     if (!checkoutCohort) return;
     const code = (promoToApply ?? promoCode).trim().toUpperCase();
@@ -874,6 +893,43 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                           )
                         )}
                       </div>
+                    </div>
+
+                    <div className="border-b border-slate-200 px-6 py-4">
+                      <button
+                        type="button"
+                        aria-expanded={billingOpen === enr.id}
+                        aria-controls={`billing-${enr.id}`}
+                        onClick={() => setBillingOpen((current) => current === enr.id ? null : enr.id)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        <Download className="h-4 w-4" />
+                        Billing & Receipts
+                      </button>
+                      {billingOpen === enr.id && (
+                        <div id={`billing-${enr.id}`} className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                          <div className="grid gap-2 text-sm sm:grid-cols-2">
+                            <span className="text-slate-500">Enrollment #{enr.id}</span>
+                            <span className="text-slate-700">Date: {formatDate(enr.enrolled_at)}</span>
+                            <span className="text-slate-500">Tuition: {formatUSD(enr.gross_cents)}</span>
+                            <span className="text-slate-500">
+                              Discount{enr.promo_code ? ` (${enr.promo_code})` : ''}: -{formatUSD(enr.discount_cents)}
+                            </span>
+                            <span className="font-bold text-slate-900">
+                              Amount recorded: {formatUSD(enr.net_cents)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={invoiceDownloading === enr.id}
+                            onClick={() => void handleInvoiceDownload(enr.id)}
+                            className="mt-3 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <Download className="h-4 w-4" />
+                            {invoiceDownloading === enr.id ? 'Preparing PDF...' : 'Download receipt PDF'}
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="p-6">

@@ -1,4 +1,29 @@
-import { apiFetch } from '../../lib/api';
+import { apiFetch, getStoredAuth } from '../../lib/api';
+
+export async function downloadStudentInvoicePdf(enrollmentId: number): Promise<void> {
+  const { token } = getStoredAuth();
+  if (!token) throw new Error('Sign in to download your tuition receipt.');
+
+  const response = await fetch(`/api/student/invoices/${enrollmentId}/pdf`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error((data as { error?: string }).error || `Could not download receipt (${response.status}).`);
+  }
+  if (!response.headers.get('content-type')?.includes('application/pdf')) {
+    throw new Error('The receipt download did not return a PDF.');
+  }
+
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `skillcraft-tuition-receipt-${enrollmentId}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 
 export interface StudentHealthResponse {
   ok: boolean;
