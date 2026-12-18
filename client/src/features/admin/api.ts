@@ -523,3 +523,21 @@ export function createApiKey(label: string, scopes: string): Promise<{ id: numbe
 export function revokeApiKey(id: number): Promise<{ ok: boolean }> {
   return apiFetch(`/api/admin/api-keys/${id}/revoke`, { method: 'PATCH' });
 }
+
+export interface FeatureFlag {
+  id: number;
+  flag_key: string;
+  label: string;
+  description: string;
+  enabled: number;
+  updated_by: string;
+  updated_at: string;
+}
+
+export function fetchFeatureFlags(): Promise<{ flags: FeatureFlag[] }> {
+  return apiFetch('/api/admin/feature-flags');
+}
+
+export function toggleFeatureFlag(id: number): Promise<{ ok: boolean; enabled: boolean }> {
+  return apiFetch(`/api/admin/feature-flags/${id}/toggle`, { method: 'PATCH' });
+}
