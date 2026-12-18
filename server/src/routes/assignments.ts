@@ -6,6 +6,13 @@ import { recordStudentActivity } from '../studentActivity.js';
 
 const router = Router();
 
+const peerRubricSchema = z.object({
+  clarity: z.number().int().min(1).max(5),
+  code: z.number().int().min(1).max(5),
+  docs: z.number().int().min(1).max(5),
+  impact: z.number().int().min(1).max(5),
+}).strict();
+
 router.get('/', requireAuth, (req: AuthRequest, res) => {
   let query = `
     SELECT a.*, ch.title as cohort_title, ch.cohort_number, c.title as course_title, c.instructor_id
@@ -144,20 +151,54 @@ router.post('/submissions/:id/peer-review', requireAuth, (req: AuthRequest, res)
     return;
   }
 
-  const rating = Math.min(5, Math.max(1, Number(req.body?.rating ?? 5)));
-  const score = Math.min(100, Math.max(0, Number(req.body?.score ?? 90)));
+  let rubric: z.infer<typeof peerRubricSchema> | null = null;
+  if (req.body?.rubric !== undefined) {
+    const parsedRubric = peerRubricSchema.safeParse(req.body.rubric);
+    if (!parsedRubric.success) {
+      res.status(400).json({ error: parsedRubric.error.issues[0]?.message || 'Invalid peer rubric' });
+      return;
+    }
+    rubric = parsedRubric.data;
+  }
+
+  const rubricTotal = rubric ? rubric.clarity + rubric.code + rubric.docs + rubric.impact : 0;
+  const rating = rubric
+    ? Math.round(rubricTotal / 4)
+    : Math.min(5, Math.max(1, Number(req.body?.rating ?? 5)));
+  const score = rubric
+    ? rubricTotal * 5
+    : Math.min(100, Math.max(0, Number(req.body?.score ?? 90)));
   const feedback = typeof req.body?.feedback === 'string' ? req.body.feedback.trim() : '';
   if (!feedback) {
     res.status(400).json({ error: 'Please write constructive peer feedback' });
     return;
   }
 
-  db.prepare(
-    `INSERT INTO peer_reviews (submission_id, reviewer_id, rating, score, feedback)
-     VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(submission_id, reviewer_id)
-     DO UPDATE SET rating = excluded.rating, score = excluded.score, feedback = excluded.feedback, created_at = datetime('now')`
-  ).run(submissionId, req.user!.id, rating, score, feedback);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(
+      `INSERT INTO peer_reviews (submission_id, reviewer_id, rating, score, feedback)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(submission_id, reviewer_id)
+       DO UPDATE SET rating = excluded.rating, score = excluded.score, feedback = excluded.feedback, created_at = datetime('now')`
+    ).run(submissionId, req.user!.id, rating, score, feedback);
+    if (rubric) {
+      db.prepare(
+        `INSERT INTO student_peer_rubrics (submission_id, reviewer_id, clarity, code, docs, impact)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(submission_id, reviewer_id) DO UPDATE SET
+           clarity = excluded.clarity,
+           code = excluded.code,
+           docs = excluded.docs,
+           impact = excluded.impact,
+           updated_at = datetime('now')`
+      ).run(submissionId, req.user!.id, rubric.clarity, rubric.code, rubric.docs, rubric.impact);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
 
   recordStudentActivity(req.user!.id, 'peer_reviewed', submissionId);
   res.status(201).json({ ok: true });

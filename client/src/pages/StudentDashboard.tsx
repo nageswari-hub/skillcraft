@@ -102,6 +102,36 @@ interface PeerReview {
   feedback: string;
 }
 
+interface PeerRubric {
+  clarity: number;
+  code: number;
+  docs: number;
+  impact: number;
+}
+
+interface PeerReviewForm extends PeerRubric {
+  feedback: string;
+}
+
+const DEFAULT_PEER_REVIEW: PeerReviewForm = {
+  clarity: 3,
+  code: 3,
+  docs: 3,
+  impact: 3,
+  feedback: '',
+};
+
+function calculatePeerScore(rubric: PeerRubric): number {
+  return (rubric.clarity + rubric.code + rubric.docs + rubric.impact) * 5;
+}
+
+const PEER_RUBRIC_FIELDS: Array<{ key: keyof PeerRubric; label: string }> = [
+  { key: 'clarity', label: 'Clarity' },
+  { key: 'code', label: 'Code quality' },
+  { key: 'docs', label: 'Documentation' },
+  { key: 'impact', label: 'Impact' },
+];
+
 interface Submission {
   id: number;
   student_id: number;
@@ -197,7 +227,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [assignmentSaving, setAssignmentSaving] = useState<number | null>(null);
   const nextSubmissionLinkId = useRef(-1);
   // Peer review state keyed by submission id
-  const [peerForm, setPeerForm] = useState<Record<number, { rating: number; score: number; feedback: string }>>({});
+  const [peerForm, setPeerForm] = useState<Record<number, PeerReviewForm>>({});
   // Checkout promo modal state
   const [checkoutCohort, setCheckoutCohort] = useState<{
     id: number;
@@ -440,7 +470,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   };
 
   const handlePeerReview = async (submissionId: number) => {
-    const form = peerForm[submissionId];
+    const form = peerForm[submissionId] || DEFAULT_PEER_REVIEW;
     if (!form?.feedback.trim()) {
       setBanner({ type: 'err', text: 'Please write constructive peer review feedback' });
       return;
@@ -449,7 +479,17 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
     try {
       await apiFetch(`/api/assignments/submissions/${submissionId}/peer-review`, {
         method: 'POST',
-        body: JSON.stringify({ rating: form.rating ?? 5, score: form.score ?? 90, feedback: form.feedback }),
+        body: JSON.stringify({
+          rating: Math.round((form.clarity + form.code + form.docs + form.impact) / 4),
+          score: calculatePeerScore(form),
+          feedback: form.feedback,
+          rubric: {
+            clarity: form.clarity,
+            code: form.code,
+            docs: form.docs,
+            impact: form.impact,
+          },
+        }),
       });
       setGuidedReview(null);
       notifyStudentActivityChanged();
@@ -460,6 +500,28 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
     } finally {
       setPeerReviewSubmitting(false);
     }
+  };
+
+  const updatePeerRubric = (submissionId: number, field: keyof PeerRubric, value: number) => {
+    setPeerForm((current) => ({
+      ...current,
+      [submissionId]: {
+        ...DEFAULT_PEER_REVIEW,
+        ...current[submissionId],
+        [field]: value,
+      },
+    }));
+  };
+
+  const updatePeerFeedback = (submissionId: number, feedback: string) => {
+    setPeerForm((current) => ({
+      ...current,
+      [submissionId]: {
+        ...DEFAULT_PEER_REVIEW,
+        ...current[submissionId],
+        feedback,
+      },
+    }));
   };
 
   const handleClaimCertificate = async (enrollmentId: number) => {
@@ -989,63 +1051,47 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                                         <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{guidedReview.notes}</p>
                                       )}
                                     </div>
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                      <label className="space-y-1 text-sm font-semibold text-slate-700">
-                                        Rating
-                                        <select
-                                          value={peerForm[guidedReview.submission_id]?.rating ?? 5}
-                                          onChange={(event) =>
-                                            setPeerForm((current) => ({
-                                              ...current,
-                                              [guidedReview.submission_id]: {
-                                                rating: Number(event.target.value),
-                                                score: current[guidedReview.submission_id]?.score ?? 90,
-                                                feedback: current[guidedReview.submission_id]?.feedback || '',
-                                              },
-                                            }))
-                                          }
-                                          className="w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
-                                        >
-                                          {[5, 4, 3, 2, 1].map((rating) => (
-                                            <option key={rating} value={rating}>{rating} stars</option>
-                                          ))}
-                                        </select>
-                                      </label>
-                                      <label className="space-y-1 text-sm font-semibold text-slate-700">
-                                        Suggested score
-                                        <input
-                                          type="number"
-                                          min={0}
-                                          max={100}
-                                          value={peerForm[guidedReview.submission_id]?.score ?? 90}
-                                          onChange={(event) =>
-                                            setPeerForm((current) => ({
-                                              ...current,
-                                              [guidedReview.submission_id]: {
-                                                rating: current[guidedReview.submission_id]?.rating ?? 5,
-                                                score: Number(event.target.value),
-                                                feedback: current[guidedReview.submission_id]?.feedback || '',
-                                              },
-                                            }))
-                                          }
-                                          className="w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
-                                        />
-                                      </label>
+                                    <div className="grid gap-4 sm:grid-cols-2">
+                                      {PEER_RUBRIC_FIELDS.map(({ key, label }) => {
+                                        const value = peerForm[guidedReview.submission_id]?.[key] ?? DEFAULT_PEER_REVIEW[key];
+                                        return (
+                                          <label key={key} className="space-y-1 text-sm font-semibold text-slate-700">
+                                            <span className="flex items-center justify-between">
+                                              {label}
+                                              <span className="text-xs font-medium text-slate-500">{value}/5</span>
+                                            </span>
+                                            <input
+                                              type="range"
+                                              min={1}
+                                              max={5}
+                                              step={1}
+                                              value={value}
+                                              aria-label={`${label} rating`}
+                                              onChange={(event) =>
+                                                updatePeerRubric(
+                                                  guidedReview.submission_id,
+                                                  key,
+                                                  Number(event.target.value)
+                                                )
+                                              }
+                                              className="w-full accent-indigo-600"
+                                            />
+                                          </label>
+                                        );
+                                      })}
                                     </div>
+                                    <p className="rounded-xl bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-900">
+                                      Auto-computed score: {calculatePeerScore(
+                                        peerForm[guidedReview.submission_id] || DEFAULT_PEER_REVIEW
+                                      )}/100
+                                    </p>
                                     <label className="block space-y-1 text-sm font-semibold text-slate-700">
                                       Constructive feedback
                                       <textarea
                                         rows={4}
                                         value={peerForm[guidedReview.submission_id]?.feedback || ''}
                                         onChange={(event) =>
-                                          setPeerForm((current) => ({
-                                            ...current,
-                                            [guidedReview.submission_id]: {
-                                              rating: current[guidedReview.submission_id]?.rating ?? 5,
-                                              score: current[guidedReview.submission_id]?.score ?? 90,
-                                              feedback: event.target.value,
-                                            },
-                                          }))
+                                          updatePeerFeedback(guidedReview.submission_id, event.target.value)
                                         }
                                         placeholder="Share a helpful strength and one actionable suggestion..."
                                         className="w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
@@ -1229,71 +1275,28 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                                 </a>
                                 <p className="text-xs text-slate-600">{sub.notes}</p>
                                 {!alreadyReviewed ? (
-                                  <div className="pt-2 border-t border-slate-100 space-y-2">
-                                    <div className="flex gap-2">
-                                      <select
-                                        value={peerForm[sub.id]?.rating || 5}
-                                        onChange={(e) =>
-                                          setPeerForm({
-                                            ...peerForm,
-                                            [sub.id]: {
-                                              rating: Number(e.target.value),
-                                              score: peerForm[sub.id]?.score || 90,
-                                              feedback: peerForm[sub.id]?.feedback || '',
-                                            },
-                                          })
-                                        }
-                                        className="px-2 py-1 rounded-lg border border-slate-300 text-xs"
-                                      >
-                                        {[5, 4, 3, 2, 1].map((n) => (
-                                          <option key={n} value={n}>
-                                            {n} ★
-                                          </option>
-                                        ))}
-                                      </select>
-                                      <input
-                                        type="number"
-                                        min={0}
-                                        max={100}
-                                        placeholder="Score"
-                                        value={peerForm[sub.id]?.score ?? 90}
-                                        onChange={(e) =>
-                                          setPeerForm({
-                                            ...peerForm,
-                                            [sub.id]: {
-                                              rating: peerForm[sub.id]?.rating || 5,
-                                              score: Number(e.target.value),
-                                              feedback: peerForm[sub.id]?.feedback || '',
-                                            },
-                                          })
-                                        }
-                                        className="w-20 px-2 py-1 rounded-lg border border-slate-300 text-xs"
-                                      />
-                                      <input
-                                        type="text"
-                                        placeholder="Constructive feedback..."
-                                        value={peerForm[sub.id]?.feedback || ''}
-                                        onChange={(e) =>
-                                          setPeerForm({
-                                            ...peerForm,
-                                            [sub.id]: {
-                                              rating: peerForm[sub.id]?.rating || 5,
-                                              score: peerForm[sub.id]?.score || 90,
-                                              feedback: e.target.value,
-                                            },
-                                          })
-                                        }
-                                        className="flex-1 px-2.5 py-1 rounded-lg border border-slate-300 text-xs"
-                                      />
-                                    </div>
-                                    <button
-                                      onClick={() => handlePeerReview(sub.id)}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
-                                    >
-                                      <MessageSquarePlus className="h-3.5 w-3.5" />
-                                      Submit Peer Review
-                                    </button>
-                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setGuidedReview({
+                                        submission_id: sub.id,
+                                        assignment_id: a.id,
+                                        assignment_title: a.title,
+                                        due_date: a.due_date,
+                                        max_score: a.max_score,
+                                        student_id: sub.student_id,
+                                        student_name: sub.student_name,
+                                        submission_url: sub.submission_url,
+                                        notes: sub.notes,
+                                        submitted_at: '',
+                                        peer_review_count: sub.peer_reviews.length,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                                  >
+                                    <MessageSquarePlus className="h-3.5 w-3.5" />
+                                    Start guided review
+                                  </button>
                                 ) : (
                                   <div className="text-xs font-semibold text-emerald-700">
                                     ✓ You peer-reviewed this submission
