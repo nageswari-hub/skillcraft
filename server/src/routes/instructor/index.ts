@@ -18,6 +18,7 @@ import atRiskRoutes from './atRisk.js';
 import attendanceRoutes from './attendance.js';
 import qaRoutes from './qa.js';
 import pollRoutes from './polls.js';
+import { submitRating, feedbackSummary } from './feedback.js';
 import rotateCodeRoutes from './rotateCode.js';
 import waitlistRoutes from './waitlist.js';
 import batchRoutes from './batch.js';
@@ -31,7 +32,9 @@ const router = Router();
 router.get('/campaign-links/visit/:code', visitCampaign);
 router.use(requireAuth);
 router.use('/sessions/:id/polls', pollRoutes);
+router.post('/sessions/:id/ratings', requireRole('student'), submitRating);
 router.use(requireRole('instructor'));
+router.get('/sessions/:id/feedback-summary', feedbackSummary);
 
 router.get('/health', (_req, res) => {
   res.json({ ok: true, domain: 'instructor' });

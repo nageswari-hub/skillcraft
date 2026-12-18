@@ -10,6 +10,15 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_session_ratings (
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      rating INTEGER NOT NULL CHECK(typeof(rating) = 'integer' AND rating BETWEEN 1 AND 5),
+      feedback TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (session_id, student_id)
+    );
+
     CREATE TABLE IF NOT EXISTS instructor_tax_profiles (
       instructor_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       legal_entity_name TEXT NOT NULL,
