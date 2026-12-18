@@ -273,3 +273,72 @@ export function saveFeeTier(payload: {
 export function deleteFeeTier(id: number): Promise<{ ok: boolean }> {
   return apiFetch(`/api/admin/fee-tiers/${id}`, { method: 'DELETE' });
 }
+
+export function batchPayPayouts(payoutIds: number[]): Promise<{ updated_count: number; csv: string }> {
+  return apiFetch('/api/admin/payouts/batch-pay', {
+    method: 'POST',
+    body: JSON.stringify({ payout_ids: payoutIds }),
+  });
+}
+
+export async function downloadPayoutsAchCsv(): Promise<string> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch('/api/admin/payouts/export.csv', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error('Failed to export ACH CSV');
+  return res.text();
+}
+
+export interface PayoutHold {
+  id: number;
+  payout_id: number;
+  on_hold: number;
+  reason: string;
+  flagged_by: string;
+  updated_at: string;
+}
+
+export function fetchPayoutHolds(): Promise<{ holds: PayoutHold[] }> {
+  return apiFetch('/api/admin/payouts/holds');
+}
+
+export function togglePayoutHold(
+  payoutId: number,
+  on_hold: boolean,
+  reason: string
+): Promise<{ ok: boolean; on_hold: boolean }> {
+  return apiFetch(`/api/admin/payouts/${payoutId}/hold`, {
+    method: 'PUT',
+    body: JSON.stringify({ on_hold, reason }),
+  });
+}
+
+export interface LedgerSummary {
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  refund_cents: number;
+  net_platform_fee_cents: number;
+  net_instructor_share_cents: number;
+  paid_out_cents: number;
+  pending_payout_cents: number;
+}
+
+export interface LedgerCohortRow {
+  cohort_id: number;
+  cohort_title: string;
+  course_title: string;
+  instructor_name: string;
+  enrollments_count: number;
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  refund_cents: number;
+  net_platform_fee_cents: number;
+  net_instructor_cents: number;
+}
+
+export function fetchAdminLedger(): Promise<{ summary: LedgerSummary; rows: LedgerCohortRow[] }> {
+  return apiFetch('/api/admin/ledger');
+}

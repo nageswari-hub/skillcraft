@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
+import attendanceRoutes from './attendance.js';
+import qaRoutes from './qa.js';
+import pollRoutes from './polls.js';
+import rotateCodeRoutes from './rotateCode.js';
+import waitlistRoutes from './waitlist.js';
 import batchRoutes from './batch.js';
 import cloneRoutes from './clone.js';
 import { type AuthRequest, requireAuth, requireRole } from '../../middleware/auth.js';
@@ -9,7 +14,9 @@ import dripPreviewRoutes from './dripPreview.js';
 import reorderRoutes from './reorder.js';
 
 const router = Router();
-router.use(requireAuth, requireRole('instructor'));
+router.use(requireAuth);
+router.use('/sessions/:id/polls', pollRoutes);
+router.use(requireRole('instructor'));
 
 router.get('/health', (_req, res) => {
   res.json({ ok: true, domain: 'instructor' });
@@ -63,6 +70,10 @@ router.route('/courses/:id/meta')
     res.json(row);
   });
 
+router.use(attendanceRoutes);
+router.use(qaRoutes);
+router.use(rotateCodeRoutes);
+router.use(waitlistRoutes);
 router.use(batchRoutes);
 router.use(cloneRoutes);
 router.use(reorderRoutes);

@@ -1,4 +1,4 @@
-import { apiFetch } from '../../lib/api';
+import { apiFetch, getStoredAuth } from '../../lib/api';
 
 export function updateModuleSchedule(courseId: number, changes: { moduleIds?: number[]; shiftDays?: number }) {
   return apiFetch<{ ok: boolean }>(`/api/instructor/courses/${courseId}/reorder`, {
@@ -26,6 +26,7 @@ export interface DripPreview {
 export function fetchDripPreview(cohortId: number, signal: AbortSignal) {
   return apiFetch<DripPreview>(`/api/instructor/cohorts/${cohortId}/drip-preview`, { signal });
 }
+
 export interface CourseMeta {
   syllabus: string;
   learning_outcomes: string;
@@ -68,4 +69,99 @@ export function requestCohortBatch(batch: CohortBatch, preview: boolean) {
     price_cents: number;
     schedule_label: string;
   }>('/api/instructor/cohorts/batch', { method: 'POST', body: JSON.stringify({ ...batch, preview }) });
+}
+
+export interface CohortWaitlist {
+  capacity: number;
+  enrolled: number;
+  availableSeats: number;
+  completed: boolean;
+  waitlistCount: number | null;
+  students: Array<{ studentId: number; name: string; position: number; registeredAt: string }> | null;
+}
+
+export function fetchWaitlist(id: number, signal: AbortSignal) {
+  return apiFetch<CohortWaitlist>(`/api/instructor/cohorts/${id}/promote-waitlist`, { signal });
+}
+
+export function admitStudent(id: number, studentId: number, confirmedCapacity?: number) {
+  return apiFetch<{ enrollmentId: number }>(`/api/instructor/cohorts/${id}/promote-waitlist`, {
+    method: 'POST',
+    body: JSON.stringify({ studentId, overrideCapacity: confirmedCapacity !== undefined, confirmedCapacity }),
+  });
+}
+
+export function rotateCheckinCode(sessionId: number) {
+  return apiFetch<{ checkin_code: string; checkin_rotated_at: string }>(
+    `/api/instructor/sessions/${sessionId}/rotate-code`,
+    { method: 'POST' }
+  );
+}
+
+export interface PollInput {
+  type: 'multiple_choice' | 'pulse';
+  question: string;
+  options: string[];
+}
+
+export interface WorkshopPoll extends Omit<PollInput, 'options'> {
+  id: number;
+  status: 'draft' | 'active' | 'closed';
+  totalVotes: number;
+  participation: number;
+  options: Array<{ label: string; count: number; percentage: number }>;
+}
+
+const pollPath = (id: number) => `/api/instructor/sessions/${id}/polls`;
+
+export function fetchPolls(id: number, signal: AbortSignal) {
+  return apiFetch<{ polls: WorkshopPoll[]; eligible: number }>(pollPath(id), { signal });
+}
+
+export function createPoll(id: number, poll: PollInput) {
+  return apiFetch(pollPath(id), { method: 'POST', body: JSON.stringify(poll) });
+}
+
+export function changePoll(id: number, pollId: number, action: 'launch' | 'close') {
+  return apiFetch(`${pollPath(id)}/${pollId}/${action}`, { method: 'POST' });
+}
+
+export interface WorkshopQuestion {
+  id: number;
+  studentName: string;
+  question: string;
+  createdAt: string;
+  pinned: boolean;
+  answered: boolean;
+}
+
+export function fetchWorkshopQA(id: number, signal: AbortSignal) {
+  return apiFetch<{ questions: WorkshopQuestion[]; pendingCount: number; linked: boolean }>(
+    `/api/instructor/sessions/${id}/qa`, { signal }
+  );
+}
+
+export function moderateQuestion(id: number, questionId: number, change: { pinned?: boolean; answered?: boolean }) {
+  return apiFetch<{ questionId: number; pinned: boolean; answered: boolean }>(
+    `/api/instructor/sessions/${id}/qa`, { method: 'PATCH', body: JSON.stringify({ questionId, ...change }) }
+  );
+}
+
+export async function downloadAttendance(sessionId: number) {
+  const { token } = getStoredAuth();
+  if (!token) throw new Error('Sign in to download attendance.');
+  const response = await fetch(`/api/instructor/sessions/${sessionId}/export.csv`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok || !response.headers.get('content-type')?.includes('text/csv')) {
+    throw new Error('Could not export attendance. Please retry.');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `attendance-${sessionId}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
