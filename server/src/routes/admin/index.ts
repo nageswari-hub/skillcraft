@@ -12,6 +12,7 @@ import ledgerRoutes from './ledger.js';
 import adminCertsRoutes from './certs.js';
 import moderationRoutes from './moderation.js';
 import bannersRoutes from './banners.js';
+import webhooksRoutes from './webhooks.js';
 
 const router = Router();
 
@@ -22,7 +23,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-18',
+    version: 'pr-19',
     timestamp: new Date().toISOString(),
   });
 });
@@ -39,5 +40,6 @@ router.use('/ledger', ledgerRoutes);
 router.use('/certs', adminCertsRoutes);
 router.use('/moderation', moderationRoutes);
 router.use('/banners', bannersRoutes);
+router.use('/webhooks', webhooksRoutes);
 
 export default router;

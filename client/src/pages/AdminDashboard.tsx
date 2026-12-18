@@ -17,7 +17,7 @@ import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedge
 import { CertBrandingPanel } from '../features/admin/CertBrandingPanel';
 import { CertRegistryPanel } from '../features/admin/CertRegistryPanel';
 import { ModerationTab } from '../features/admin/ModerationTab';
-import { BannersPanel } from '../features/admin/BannersPanel';
+import { SystemOpsTab } from '../features/admin/SystemOpsTab';
 
 interface PromoCode {
   id: number;
@@ -481,11 +481,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {tab === 'audit' && <AuditLogsTab />}
       {tab === 'refunds' && <RefundsTab />}
       {tab === 'moderation' && <ModerationTab />}
-      {tab === 'system' && (
-        <div className="space-y-6">
-          <BannersPanel />
-        </div>
-      )}
+      {tab === 'system' && <SystemOpsTab />}
       <PromoRedemptionsDrawer promoId={redemptionPromoId} onClose={() => setRedemptionPromoId(null)} />
     </div>
   );

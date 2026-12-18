@@ -228,4 +228,34 @@ export function runAdminMigrations(db: DatabaseSync): void {
       'Sophia Chen'
     );
   }
+
+  // PR #19: Webhook Endpoints & Delivery Log
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_webhooks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      url TEXT NOT NULL,
+      event_topic TEXT NOT NULL DEFAULT 'enrollment.created',
+      secret_preview TEXT NOT NULL DEFAULT 'whsec_***',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS admin_webhook_deliveries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      webhook_id INTEGER NOT NULL REFERENCES admin_webhooks(id) ON DELETE CASCADE,
+      event_topic TEXT NOT NULL,
+      status_code INTEGER NOT NULL DEFAULT 200,
+      response_ms INTEGER NOT NULL DEFAULT 42,
+      payload_preview TEXT NOT NULL DEFAULT '{}',
+      delivered_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const whCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_webhooks').get() as { cnt: number }).cnt;
+  if (whCnt === 0) {
+    db.prepare('INSERT INTO admin_webhooks (url, event_topic, secret_preview, active) VALUES (?, ?, ?, 1)').run(
+      'https://hooks.skillcraft.io/events/crm-sync',
+      'enrollment.created',
+      'whsec_89a4'
+    );
+  }
 }
