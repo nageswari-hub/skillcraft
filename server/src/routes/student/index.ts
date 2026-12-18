@@ -15,6 +15,7 @@ import reviewVotesRoutes from './reviewVotes.js';
 import waitlistRoutes from './waitlist.js';
 import transfersRoutes from './transfers.js';
 import referralsRoutes from './referrals.js';
+import invoicesRoutes from './invoices.js';
 
 const router = Router();
 
@@ -45,5 +46,6 @@ router.use('/review-votes', reviewVotesRoutes);
 router.use('/waitlist', waitlistRoutes);
 router.use('/transfers', transfersRoutes);
 router.use('/referrals', referralsRoutes);
+router.use('/invoices', invoicesRoutes);
 
 export default router;
