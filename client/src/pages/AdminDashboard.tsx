@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History, RotateCcw, Flag } from 'lucide-react';
+import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History, RotateCcw, Flag, Settings } from 'lucide-react';
 import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
 import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
@@ -17,6 +17,7 @@ import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedge
 import { CertBrandingPanel } from '../features/admin/CertBrandingPanel';
 import { CertRegistryPanel } from '../features/admin/CertRegistryPanel';
 import { ModerationTab } from '../features/admin/ModerationTab';
+import { BannersPanel } from '../features/admin/BannersPanel';
 
 interface PromoCode {
   id: number;
@@ -90,7 +91,7 @@ interface Props {
 }
 
 export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
-  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit' | 'refunds' | 'moderation'>('payouts');
+  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit' | 'refunds' | 'moderation' | 'system'>('payouts');
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [instructorSummaries, setInstructorSummaries] = useState<InstructorSummary[]>([]);
@@ -258,6 +259,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           { id: 'users', label: 'Users & Roles', icon: Users },
           { id: 'refunds', label: 'Refunds & Clawbacks', icon: RotateCcw },
           { id: 'moderation', label: 'Moderation', icon: Flag },
+          { id: 'system', label: 'System & Ops', icon: Settings },
           { id: 'audit', label: 'Audit Trail', icon: History },
         ].map((t) => {
           const Icon = t.icon;
@@ -479,6 +481,11 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {tab === 'audit' && <AuditLogsTab />}
       {tab === 'refunds' && <RefundsTab />}
       {tab === 'moderation' && <ModerationTab />}
+      {tab === 'system' && (
+        <div className="space-y-6">
+          <BannersPanel />
+        </div>
+      )}
       <PromoRedemptionsDrawer promoId={redemptionPromoId} onClose={() => setRedemptionPromoId(null)} />
     </div>
   );

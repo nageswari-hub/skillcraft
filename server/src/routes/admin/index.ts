@@ -11,6 +11,7 @@ import adminPayoutsRoutes from './payouts.js';
 import ledgerRoutes from './ledger.js';
 import adminCertsRoutes from './certs.js';
 import moderationRoutes from './moderation.js';
+import bannersRoutes from './banners.js';
 
 const router = Router();
 
@@ -21,7 +22,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-17',
+    version: 'pr-18',
     timestamp: new Date().toISOString(),
   });
 });
@@ -37,5 +38,6 @@ router.use('/payouts', adminPayoutsRoutes);
 router.use('/ledger', ledgerRoutes);
 router.use('/certs', adminCertsRoutes);
 router.use('/moderation', moderationRoutes);
+router.use('/banners', bannersRoutes);
 
 export default router;

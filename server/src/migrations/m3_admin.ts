@@ -200,4 +200,32 @@ export function runAdminMigrations(db: DatabaseSync): void {
     insMod.run('peer_review', '4', 'Short low-effort review link spam in Cohort #4.', 'Priya Nair', 'Spam / off-topic link', 'open');
     insMod.run('comment', '12', 'Posted promotional discount URL inside Week 2 thread.', 'Rohan Kulkarni', 'Unsolicited self-promotion', 'open');
   }
+
+  // PR #18: Platform Announcements & Banners
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_banners (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'info' CHECK(severity IN ('info', 'warning', 'maintenance')),
+      active INTEGER NOT NULL DEFAULT 1,
+      cta_label TEXT NOT NULL DEFAULT '',
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const banCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_banners').get() as { cnt: number }).cnt;
+  if (banCnt === 0) {
+    db.prepare(
+      'INSERT INTO admin_banners (title, message, severity, active, cta_label, created_by) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(
+      'Cohort #5 Early Bird Open',
+      'Use code EARLY25 for 25% off upcoming January 2027 live cohorts.',
+      'info',
+      1,
+      'Browse Cohorts',
+      'Sophia Chen'
+    );
+  }
 }

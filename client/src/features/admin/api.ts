@@ -423,3 +423,38 @@ export function resolveModerationReport(
     body: JSON.stringify({ status, resolution_note }),
   });
 }
+
+export interface PlatformBanner {
+  id: number;
+  title: string;
+  message: string;
+  severity: 'info' | 'warning' | 'maintenance';
+  active: number;
+  cta_label: string;
+  created_by: string;
+  created_at: string;
+}
+
+export function fetchBanners(): Promise<{ banners: PlatformBanner[] }> {
+  return apiFetch('/api/admin/banners');
+}
+
+export function createBanner(payload: {
+  title: string;
+  message: string;
+  severity: 'info' | 'warning' | 'maintenance';
+  cta_label: string;
+}): Promise<{ id: number }> {
+  return apiFetch('/api/admin/banners', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function toggleBanner(id: number): Promise<{ ok: boolean; active: boolean }> {
+  return apiFetch(`/api/admin/banners/${id}/toggle`, { method: 'PATCH' });
+}
+
+export function deleteBanner(id: number): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/banners/${id}`, { method: 'DELETE' });
+}
