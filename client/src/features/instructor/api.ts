@@ -292,3 +292,30 @@ export interface DuplicateReport {
 export function detectDuplicates(id: number) {
   return apiFetch<DuplicateReport>(`/api/instructor/assignments/${id}/duplicates`);
 }
+
+export interface FeedbackMacroInput {
+  title: string;
+  feedback_text: string;
+  category: string;
+}
+
+export interface FeedbackMacro extends FeedbackMacroInput {
+  id: number;
+  created_at: string;
+}
+
+const macroPath = '/api/instructor/feedback-macros';
+
+export function fetchFeedbackMacros(signal: AbortSignal) {
+  return apiFetch<{ macros: FeedbackMacro[] }>(macroPath, { signal });
+}
+
+export function saveFeedbackMacro(input: FeedbackMacroInput, id?: number) {
+  return apiFetch<{ macro: FeedbackMacro }>(id ? `${macroPath}/${id}` : macroPath, {
+    method: id ? 'PUT' : 'POST', body: JSON.stringify(input),
+  });
+}
+
+export function deleteFeedbackMacro(id: number) {
+  return apiFetch(`${macroPath}/${id}`, { method: 'DELETE' });
+}

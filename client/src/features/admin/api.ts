@@ -394,3 +394,150 @@ export function updateCertStatusWithReason(
     body: JSON.stringify({ status, reason }),
   });
 }
+
+export interface ModerationReport {
+  id: number;
+  content_type: 'comment' | 'peer_review' | 'submission' | 'announcement';
+  content_id: string;
+  excerpt: string;
+  reporter_name: string;
+  reason: string;
+  status: 'open' | 'hidden' | 'dismissed';
+  resolution_note: string;
+  resolved_by: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export function fetchModerationReports(status: 'open' | 'all' = 'all'): Promise<{ reports: ModerationReport[] }> {
+  return apiFetch(`/api/admin/moderation?status=${status}`);
+}
+
+export function resolveModerationReport(
+  id: number,
+  status: 'hidden' | 'dismissed',
+  resolution_note: string
+): Promise<{ ok: boolean; status: string }> {
+  return apiFetch(`/api/admin/moderation/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, resolution_note }),
+  });
+}
+
+export interface PlatformBanner {
+  id: number;
+  title: string;
+  message: string;
+  severity: 'info' | 'warning' | 'maintenance';
+  active: number;
+  cta_label: string;
+  created_by: string;
+  created_at: string;
+}
+
+export function fetchBanners(): Promise<{ banners: PlatformBanner[] }> {
+  return apiFetch('/api/admin/banners');
+}
+
+export function createBanner(payload: {
+  title: string;
+  message: string;
+  severity: 'info' | 'warning' | 'maintenance';
+  cta_label: string;
+}): Promise<{ id: number }> {
+  return apiFetch('/api/admin/banners', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function toggleBanner(id: number): Promise<{ ok: boolean; active: boolean }> {
+  return apiFetch(`/api/admin/banners/${id}/toggle`, { method: 'PATCH' });
+}
+
+export function deleteBanner(id: number): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/banners/${id}`, { method: 'DELETE' });
+}
+
+export interface AdminWebhook {
+  id: number;
+  url: string;
+  event_topic: string;
+  secret_preview: string;
+  active: number;
+  created_at: string;
+}
+
+export interface WebhookDelivery {
+  id: number;
+  webhook_id: number;
+  webhook_url: string;
+  event_topic: string;
+  status_code: number;
+  response_ms: number;
+  payload_preview: string;
+  delivered_at: string;
+}
+
+export function fetchWebhooks(): Promise<{ webhooks: AdminWebhook[]; deliveries: WebhookDelivery[] }> {
+  return apiFetch('/api/admin/webhooks');
+}
+
+export function createWebhook(url: string, event_topic: string): Promise<{ id: number; secret_preview: string }> {
+  return apiFetch('/api/admin/webhooks', {
+    method: 'POST',
+    body: JSON.stringify({ url, event_topic }),
+  });
+}
+
+export function testWebhook(id: number): Promise<{ ok: boolean; status_code: number; response_ms: number }> {
+  return apiFetch(`/api/admin/webhooks/${id}/test`, { method: 'POST' });
+}
+
+export function deleteWebhook(id: number): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/webhooks/${id}`, { method: 'DELETE' });
+}
+
+export interface AdminApiKey {
+  id: number;
+  label: string;
+  key_prefix: string;
+  scopes: string;
+  active: number;
+  created_by: string;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+export function fetchApiKeys(): Promise<{ keys: AdminApiKey[] }> {
+  return apiFetch('/api/admin/api-keys');
+}
+
+export function createApiKey(label: string, scopes: string): Promise<{ id: number; key_prefix: string; secret: string }> {
+  return apiFetch('/api/admin/api-keys', {
+    method: 'POST',
+    body: JSON.stringify({ label, scopes }),
+  });
+}
+
+export function revokeApiKey(id: number): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/api-keys/${id}/revoke`, { method: 'PATCH' });
+}
+
+export interface FeatureFlag {
+  id: number;
+  flag_key: string;
+  label: string;
+  description: string;
+  enabled: number;
+  updated_by: string;
+  updated_at: string;
+}
+
+export function fetchFeatureFlags(): Promise<{ flags: FeatureFlag[] }> {
+  return apiFetch('/api/admin/feature-flags');
+}
+
+export function toggleFeatureFlag(id: number): Promise<{ ok: boolean; enabled: boolean }> {
+  return apiFetch(`/api/admin/feature-flags/${id}/toggle`, { method: 'PATCH' });
+}

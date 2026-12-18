@@ -10,6 +10,11 @@ import feeTiersRoutes from './feeTiers.js';
 import adminPayoutsRoutes from './payouts.js';
 import ledgerRoutes from './ledger.js';
 import adminCertsRoutes from './certs.js';
+import moderationRoutes from './moderation.js';
+import bannersRoutes from './banners.js';
+import webhooksRoutes from './webhooks.js';
+import apiKeysRoutes from './apiKeys.js';
+import featureFlagsRoutes from './featureFlags.js';
 
 const router = Router();
 
@@ -20,7 +25,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-16',
+    version: 'pr-21',
     timestamp: new Date().toISOString(),
   });
 });
@@ -35,5 +40,10 @@ router.use('/fee-tiers', feeTiersRoutes);
 router.use('/payouts', adminPayoutsRoutes);
 router.use('/ledger', ledgerRoutes);
 router.use('/certs', adminCertsRoutes);
+router.use('/moderation', moderationRoutes);
+router.use('/banners', bannersRoutes);
+router.use('/webhooks', webhooksRoutes);
+router.use('/api-keys', apiKeysRoutes);
+router.use('/feature-flags', featureFlagsRoutes);
 
 export default router;
