@@ -497,3 +497,29 @@ export function testWebhook(id: number): Promise<{ ok: boolean; status_code: num
 export function deleteWebhook(id: number): Promise<{ ok: boolean }> {
   return apiFetch(`/api/admin/webhooks/${id}`, { method: 'DELETE' });
 }
+
+export interface AdminApiKey {
+  id: number;
+  label: string;
+  key_prefix: string;
+  scopes: string;
+  active: number;
+  created_by: string;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+export function fetchApiKeys(): Promise<{ keys: AdminApiKey[] }> {
+  return apiFetch('/api/admin/api-keys');
+}
+
+export function createApiKey(label: string, scopes: string): Promise<{ id: number; key_prefix: string; secret: string }> {
+  return apiFetch('/api/admin/api-keys', {
+    method: 'POST',
+    body: JSON.stringify({ label, scopes }),
+  });
+}
+
+export function revokeApiKey(id: number): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/admin/api-keys/${id}/revoke`, { method: 'PATCH' });
+}
