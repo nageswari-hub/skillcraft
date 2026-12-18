@@ -20,6 +20,7 @@ import { BatchCertificates } from '../features/instructor/cohorts/BatchCertifica
 import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
 import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
+import { TeachingAssistants } from '../features/instructor/courses/TeachingAssistants';
 import { downloadAttendance, rotateCheckinCode, cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
@@ -653,6 +654,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
             </div>
           </form>
 
+          {user?.role === 'instructor' && <TeachingAssistants />}
           {courses.map((course) => (
             <div key={course.id} id={`course-${course.id}`} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -700,6 +702,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     </form>
                   )}
                   <SyllabusEditor courseId={course.id} />
+                  <TeachingAssistants courseId={course.id} />
                 </>
               )}
 
