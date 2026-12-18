@@ -5,7 +5,14 @@ import { logAdminAction } from './audit.js';
 
 const router = Router();
 
-router.get('/', (_req, res) => {
+router.get('/', (req, res) => {
+  const page = Math.max(1, Number(req.query.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize ?? 20)));
+  const offset = (page - 1) * pageSize;
+
+  const total = (db.prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number }).cnt;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
   const users = db
     .prepare(
       `SELECT u.id, u.name, u.email, u.role, u.avatar_initials, u.created_at,
@@ -15,10 +22,11 @@ router.get('/', (_req, res) => {
               COALESCE(s.reason, '') as suspension_reason
        FROM users u
        LEFT JOIN admin_user_status s ON s.user_id = u.id
-       ORDER BY u.id ASC`
+       ORDER BY u.id ASC
+       LIMIT ? OFFSET ?`
     )
-    .all();
-  res.json({ users });
+    .all(pageSize, offset);
+  res.json({ users, pagination: { page, pageSize, total, totalPages } });
 });
 
 router.patch('/:id/role-status', (req: AuthRequest, res) => {
