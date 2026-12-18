@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
+import auditRoutes from './audit.js';
+import approvalsRoutes from './approvals.js';
 
 const router = Router();
 
@@ -10,9 +12,12 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-01',
+    version: 'pr-03',
     timestamp: new Date().toISOString(),
   });
 });
+
+router.use('/audit-logs', auditRoutes);
+router.use('/approvals', approvalsRoutes);
 
 export default router;

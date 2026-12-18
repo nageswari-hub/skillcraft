@@ -7,6 +7,70 @@ export interface AdminHealthResponse {
   timestamp: string;
 }
 
+export interface AuditLogEntry {
+  id: number;
+  actor_id: number;
+  actor_name: string;
+  actor_email: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details_json: string;
+  created_at: string;
+}
+
 export function fetchAdminHealth(): Promise<AdminHealthResponse> {
   return apiFetch<AdminHealthResponse>('/api/admin/health');
+}
+
+export function fetchAuditLogs(params: { action?: string; q?: string } = {}): Promise<{
+  logs: AuditLogEntry[];
+  actions: string[];
+}> {
+  const qs = new URLSearchParams();
+  if (params.action) qs.set('action', params.action);
+  if (params.q) qs.set('q', params.q);
+  const query = qs.toString();
+  return apiFetch(`/api/admin/audit-logs${query ? `?${query}` : ''}`);
+}
+
+export function recordAuditNote(payload: {
+  action: string;
+  target_type: string;
+  target_id: string;
+  details?: Record<string, unknown>;
+}): Promise<{ ok: boolean }> {
+  return apiFetch('/api/admin/audit-logs', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface CourseApproval {
+  course_id: number;
+  title: string;
+  category: string;
+  level: string;
+  instructor_name: string;
+  module_count: number;
+  cohort_count: number;
+  status: 'pending' | 'approved' | 'changes_requested';
+  reviewer_notes: string;
+  reviewed_by: string;
+  reviewed_at: string | null;
+}
+
+export function fetchCourseApprovals(): Promise<{ approvals: CourseApproval[] }> {
+  return apiFetch('/api/admin/approvals');
+}
+
+export function reviewCourseApproval(
+  courseId: number,
+  status: 'pending' | 'approved' | 'changes_requested',
+  reviewer_notes: string
+): Promise<{ ok: boolean; status: string }> {
+  return apiFetch(`/api/admin/approvals/${courseId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, reviewer_notes }),
+  });
 }
