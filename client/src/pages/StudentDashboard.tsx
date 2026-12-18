@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -26,10 +26,14 @@ import { ModuleDiscussion } from '../features/student/ModuleDiscussion';
 import { StudentStreakCard } from '../features/student/StudentStreakCard';
 import { SessionReplayBookmarks } from '../features/student/SessionReplayBookmarks';
 import {
+  deleteStudentAssignmentDraft,
+  fetchStudentAssignmentDrafts,
   fetchStudentRsvps,
   notifyStudentActivityChanged,
+  saveStudentAssignmentDraft,
   updateStudentRsvp,
 } from '../features/student/api';
+import type { StudentAssignmentDraft } from '../features/student/api';
 import type { StudentSessionRsvp } from '../features/student/api';
 
 interface DripModule {
@@ -177,6 +181,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [qrError, setQrError] = useState('');
   // Assignment submission state
   const [submitForm, setSubmitForm] = useState<Record<number, { url: string; notes: string }>>({});
+  const [draftStatus, setDraftStatus] = useState<Record<number, string>>({});
+  const savedDrafts = useRef<Record<number, string>>({});
   // Peer review state keyed by submission id
   const [peerForm, setPeerForm] = useState<Record<number, { rating: number; score: number; feedback: string }>>({});
   // Checkout promo modal state
@@ -197,13 +203,14 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
         apiFetch<{ certificates: Certificate[] }>('/api/certificates'),
         apiFetch<{ courses: CatalogCourse[] }>('/api/courses'),
         fetchStudentRsvps(),
+        fetchStudentAssignmentDrafts(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
@@ -211,6 +218,34 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       setCertificates(certRes.certificates);
       setCatalog(catRes.courses);
       setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
+      const draftsById = new Map<number, StudentAssignmentDraft>(
+        draftRes.drafts.map((draft) => [draft.assignment_id, draft])
+      );
+      setSubmitForm((current) => {
+        const next = { ...current };
+        for (const assignment of asgRes.assignments) {
+          if (assignment.my_submission) {
+            delete next[assignment.id];
+            delete savedDrafts.current[assignment.id];
+            continue;
+          }
+          const draft = draftsById.get(assignment.id);
+          if (draft) {
+            const form = { url: draft.submission_url, notes: draft.notes };
+            next[assignment.id] = form;
+            savedDrafts.current[assignment.id] = JSON.stringify(form);
+          }
+        }
+        return next;
+      });
+      setDraftStatus((current) => {
+        const next = { ...current };
+        for (const assignment of asgRes.assignments) {
+          if (assignment.my_submission) delete next[assignment.id];
+          else if (draftsById.has(assignment.id)) next[assignment.id] = 'Draft saved';
+        }
+        return next;
+      });
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
     } finally {
@@ -221,6 +256,41 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   useEffect(() => {
     if (user) void loadAll();
   }, [user?.id]);
+
+  useEffect(() => {
+    const timers: number[] = [];
+    for (const assignment of assignments) {
+      if (assignment.my_submission) continue;
+      const form = submitForm[assignment.id];
+      if (!form) continue;
+      const contentKey = JSON.stringify(form);
+      if (savedDrafts.current[assignment.id] === contentKey) continue;
+      const hasContent = Boolean(form.url.trim() || form.notes.trim());
+      if (!hasContent && savedDrafts.current[assignment.id] === undefined) continue;
+
+      const timer = window.setTimeout(async () => {
+        setDraftStatus((current) => ({ ...current, [assignment.id]: 'Saving draft...' }));
+        try {
+          if (hasContent) {
+            await saveStudentAssignmentDraft(assignment.id, form.url, form.notes);
+          } else {
+            await deleteStudentAssignmentDraft(assignment.id);
+          }
+          savedDrafts.current[assignment.id] = contentKey;
+          setDraftStatus((current) => ({
+            ...current,
+            [assignment.id]: hasContent ? 'Draft saved' : 'Draft cleared',
+          }));
+        } catch (e) {
+          const message = e instanceof Error ? e.message : 'Failed to save assignment draft';
+          setDraftStatus((current) => ({ ...current, [assignment.id]: `Draft save failed: ${message}` }));
+        }
+      }, 3000);
+      timers.push(timer);
+    }
+
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [assignments, submitForm]);
 
   if (!user) {
     return (
@@ -307,6 +377,27 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         method: 'POST',
         body: JSON.stringify({ submission_url: form.url, notes: form.notes || '' }),
       });
+      setSubmitForm((current) => {
+        const next = { ...current };
+        delete next[assignmentId];
+        return next;
+      });
+      delete savedDrafts.current[assignmentId];
+      setDraftStatus((current) => {
+        const next = { ...current };
+        delete next[assignmentId];
+        return next;
+      });
+      try {
+        await deleteStudentAssignmentDraft(assignmentId);
+      } catch (e) {
+        setBanner({
+          type: 'err',
+          text: `Assignment submitted, but draft cleanup failed: ${(e as Error).message}`,
+        });
+        await loadAll();
+        return;
+      }
       notifyStudentActivityChanged();
       setBanner({ type: 'ok', text: 'Assignment submitted for instructor & peer review!' });
       await loadAll();
@@ -802,10 +893,10 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                           placeholder="GitHub / Demo URL (https://...)"
                           value={submitForm[a.id]?.url || ''}
                           onChange={(e) =>
-                            setSubmitForm({
-                              ...submitForm,
-                              [a.id]: { url: e.target.value, notes: submitForm[a.id]?.notes || '' },
-                            })
+                            setSubmitForm((current) => ({
+                              ...current,
+                              [a.id]: { url: e.target.value, notes: current[a.id]?.notes || '' },
+                            }))
                           }
                           className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                         />
@@ -814,10 +905,10 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                           placeholder="Implementation notes..."
                           value={submitForm[a.id]?.notes || ''}
                           onChange={(e) =>
-                            setSubmitForm({
-                              ...submitForm,
-                              [a.id]: { url: submitForm[a.id]?.url || '', notes: e.target.value },
-                            })
+                            setSubmitForm((current) => ({
+                              ...current,
+                              [a.id]: { url: current[a.id]?.url || '', notes: e.target.value },
+                            }))
                           }
                           className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                         />
@@ -827,6 +918,18 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                         >
                           Submit Project
                         </button>
+                        {draftStatus[a.id] && (
+                          <span
+                            role={draftStatus[a.id].startsWith('Draft save failed:') ? 'alert' : 'status'}
+                            className={`text-xs ${
+                              draftStatus[a.id].startsWith('Draft save failed:')
+                                ? 'text-rose-700'
+                                : 'text-slate-500'
+                            }`}
+                          >
+                            {draftStatus[a.id]}
+                          </span>
+                        )}
                       </div>
                     )}
                   </div>
