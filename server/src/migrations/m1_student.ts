@@ -111,5 +111,20 @@ export function runStudentMigrations(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_student_submission_links_owner
       ON student_submission_links(student_id, assignment_id);
+
+    CREATE TABLE IF NOT EXISTS student_peer_rubrics (
+      submission_id INTEGER NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+      reviewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      clarity INTEGER NOT NULL CHECK(clarity BETWEEN 1 AND 5),
+      code INTEGER NOT NULL CHECK(code BETWEEN 1 AND 5),
+      docs INTEGER NOT NULL CHECK(docs BETWEEN 1 AND 5),
+      impact INTEGER NOT NULL CHECK(impact BETWEEN 1 AND 5),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY(submission_id, reviewer_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_student_peer_rubrics_reviewer
+      ON student_peer_rubrics(reviewer_id, submission_id);
   `);
 }
