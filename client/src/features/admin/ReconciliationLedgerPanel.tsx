@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Scale } from 'lucide-react';
+import { Download, Scale } from 'lucide-react';
 import { formatUSD } from '../../lib/api';
-import { fetchAdminLedger, LedgerCohortRow, LedgerSummary } from './api';
+import { downloadAdminCsv, fetchAdminLedger, LedgerCohortRow, LedgerSummary } from './api';
 
 export const ReconciliationLedgerPanel: React.FC = () => {
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
@@ -39,6 +39,13 @@ export const ReconciliationLedgerPanel: React.FC = () => {
           <span className="text-emerald-700">
             Paid Out: <strong>{formatUSD(summary.paid_out_cents)}</strong>
           </span>
+          <button
+            type="button"
+            onClick={() => void downloadAdminCsv('ledger')}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 cursor-pointer"
+          >
+            <Download className="h-3 w-3" /> Export Ledger CSV
+          </button>
         </div>
       </div>
 

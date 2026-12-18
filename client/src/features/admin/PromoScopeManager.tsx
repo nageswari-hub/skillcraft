@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Filter } from 'lucide-react';
-import { fetchPromoScopes, PromoScopeRow, updatePromoScope } from './api';
+import { Download, Filter } from 'lucide-react';
+import { downloadAdminCsv, fetchPromoScopes, PromoScopeRow, updatePromoScope } from './api';
 
 interface CourseOption {
   id: number;
@@ -43,7 +43,16 @@ export const PromoScopeManager: React.FC<Props> = ({ courses }) => {
           <Filter className="h-4 w-4 text-indigo-600" />
           Promo Code Targeting (Course / Cohort Scope)
         </h3>
-        {msg && <span className="text-xs font-semibold text-emerald-700">{msg}</span>}
+        <div className="flex items-center gap-2">
+          {msg && <span className="text-xs font-semibold text-emerald-700">{msg}</span>}
+          <button
+            type="button"
+            onClick={() => void downloadAdminCsv('promos')}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+          >
+            <Download className="h-3 w-3" /> Export Promos CSV
+          </button>
+        </div>
       </div>
       <div className="divide-y divide-slate-100">
         {scopes.map((s) => {

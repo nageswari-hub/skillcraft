@@ -20,6 +20,7 @@ import guardrailsRoutes from './guardrails.js';
 import slaRoutes from './sla.js';
 import emailsRoutes from './emails.js';
 import searchRoutes from './search.js';
+import exportsRoutes from './exports.js';
 
 const router = Router();
 
@@ -30,7 +31,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-28',
+    version: 'pr-29',
     timestamp: new Date().toISOString(),
   });
 });
@@ -55,5 +56,6 @@ router.use('/guardrails', guardrailsRoutes);
 router.use('/sla', slaRoutes);
 router.use('/emails', emailsRoutes);
 router.use('/search', searchRoutes);
+router.use('/exports', exportsRoutes);
 
 export default router;

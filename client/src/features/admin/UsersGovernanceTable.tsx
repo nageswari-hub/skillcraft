@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, Download } from 'lucide-react';
-import { downloadUserGdprJson, fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
+import { downloadAdminCsv, downloadUserGdprJson, fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
 import { UserTimelineDrawer } from './UserTimelineDrawer';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
 
@@ -60,6 +60,16 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div className="px-6 py-3 border-b border-slate-200 flex items-center justify-between">
+        <span className="font-bold text-sm text-slate-900">Users & Roles Directory ({users.length})</span>
+        <button
+          type="button"
+          onClick={() => void downloadAdminCsv('users')}
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+        >
+          <Download className="h-3.5 w-3.5" /> Export Users CSV
+        </button>
+      </div>
       {error && (
         <div className="px-6 py-2.5 bg-rose-50 text-rose-700 text-xs font-semibold border-b border-rose-200">
           {error}

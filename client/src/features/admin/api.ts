@@ -663,3 +663,19 @@ export interface AdminSearchResult {
 export function searchAdminRecords(q: string): Promise<AdminSearchResult> {
   return apiFetch(`/api/admin/search?q=${encodeURIComponent(q)}`);
 }
+
+export async function downloadAdminCsv(kind: 'users' | 'ledger' | 'promos'): Promise<void> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch(`/api/admin/exports/${kind}.csv`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`Failed to export ${kind} CSV`);
+  const csv = await res.text();
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `skillcraft-${kind}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
