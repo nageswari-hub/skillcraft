@@ -28,12 +28,14 @@ import { SessionReplayBookmarks } from '../features/student/SessionReplayBookmar
 import {
   deleteStudentAssignmentDraft,
   fetchStudentAssignmentDrafts,
+  fetchStudentSubmissionLinks,
   fetchStudentRsvps,
   notifyStudentActivityChanged,
+  replaceStudentSubmissionLinks,
   saveStudentAssignmentDraft,
   updateStudentRsvp,
 } from '../features/student/api';
-import type { StudentAssignmentDraft } from '../features/student/api';
+import type { StudentAssignmentDraft, StudentSubmissionLink } from '../features/student/api';
 import type { StudentSessionRsvp } from '../features/student/api';
 
 interface DripModule {
@@ -183,6 +185,9 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [submitForm, setSubmitForm] = useState<Record<number, { url: string; notes: string }>>({});
   const [draftStatus, setDraftStatus] = useState<Record<number, string>>({});
   const savedDrafts = useRef<Record<number, string>>({});
+  const [submissionLinks, setSubmissionLinks] = useState<Record<number, StudentSubmissionLink[]>>({});
+  const [assignmentSaving, setAssignmentSaving] = useState<number | null>(null);
+  const nextSubmissionLinkId = useRef(-1);
   // Peer review state keyed by submission id
   const [peerForm, setPeerForm] = useState<Record<number, { rating: number; score: number; feedback: string }>>({});
   // Checkout promo modal state
@@ -203,7 +208,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
@@ -211,6 +216,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         apiFetch<{ courses: CatalogCourse[] }>('/api/courses'),
         fetchStudentRsvps(),
         fetchStudentAssignmentDrafts(),
+        fetchStudentSubmissionLinks(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
@@ -218,6 +224,11 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       setCertificates(certRes.certificates);
       setCatalog(catRes.courses);
       setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
+      const linksByAssignment: Record<number, StudentSubmissionLink[]> = {};
+      for (const link of linkRes.links) {
+        (linksByAssignment[link.assignment_id] ??= []).push(link);
+      }
+      setSubmissionLinks(linksByAssignment);
       const draftsById = new Map<number, StudentAssignmentDraft>(
         draftRes.drafts.map((draft) => [draft.assignment_id, draft])
       );
@@ -368,11 +379,21 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
   const handleAssignmentSubmit = async (assignmentId: number) => {
     const form = submitForm[assignmentId];
-    if (!form?.url) {
+    if (!form?.url.trim()) {
       setBanner({ type: 'err', text: 'Please enter a GitHub or live project URL' });
       return;
     }
+    const links = submissionLinks[assignmentId] || [];
+    if (links.some((link) => !link.url.trim())) {
+      setBanner({ type: 'err', text: 'Complete or remove each submission attachment before submitting' });
+      return;
+    }
+    setAssignmentSaving(assignmentId);
     try {
+      await replaceStudentSubmissionLinks(
+        assignmentId,
+        links.map(({ link_type, url }) => ({ link_type, url: url.trim() }))
+      );
       await apiFetch(`/api/assignments/${assignmentId}/submit`, {
         method: 'POST',
         body: JSON.stringify({ submission_url: form.url, notes: form.notes || '' }),
@@ -403,6 +424,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       await loadAll();
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setAssignmentSaving(null);
     }
   };
 
@@ -878,6 +901,22 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                               : 'Awaiting Instructor Review'}
                           </span>
                         </div>
+                        {(submissionLinks[a.id] || []).length > 0 && (
+                          <div aria-label="Submission attachments" className="flex flex-wrap gap-2">
+                            {(submissionLinks[a.id] || []).map((link) => (
+                              <a
+                                key={link.id}
+                                href={link.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                              >
+                                {link.link_type === 'github' ? 'GitHub' : link.link_type === 'loom' ? 'Loom' : 'Figma'}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
                         {a.my_submission.notes && <p className="text-xs text-slate-600">{a.my_submission.notes}</p>}
                         {a.my_submission.instructor_feedback && (
                           <div className="mt-2 p-3 rounded-lg bg-white border border-emerald-200 text-xs text-slate-700">
@@ -912,11 +951,89 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                           }
                           className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"
                         />
+                        <div className="sm:col-span-3 space-y-2 rounded-xl border border-slate-200 bg-white p-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-slate-700">Optional link attachments</span>
+                            <button
+                              type="button"
+                              disabled={(submissionLinks[a.id] || []).length >= 20}
+                              onClick={() =>
+                                setSubmissionLinks((current) => ({
+                                  ...current,
+                                  [a.id]: [
+                                    ...(current[a.id] || []),
+                                    {
+                                      id: nextSubmissionLinkId.current--,
+                                      assignment_id: a.id,
+                                      link_type: 'github',
+                                      url: '',
+                                    },
+                                  ],
+                                }))
+                              }
+                              className="text-xs font-semibold text-indigo-700 hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              + Add GitHub, Loom, or Figma link
+                            </button>
+                          </div>
+                          {(submissionLinks[a.id] || []).map((link, index) => (
+                            <div key={link.id} className="grid sm:grid-cols-[8rem_1fr_auto] gap-2">
+                              <select
+                                aria-label={`Attachment ${index + 1} type`}
+                                value={link.link_type}
+                                onChange={(event) => {
+                                  const type = event.target.value;
+                                  if (type !== 'github' && type !== 'loom' && type !== 'figma') return;
+                                  setSubmissionLinks((current) => ({
+                                    ...current,
+                                    [a.id]: (current[a.id] || []).map((item) =>
+                                      item.id === link.id ? { ...item, link_type: type } : item
+                                    ),
+                                  }));
+                                }}
+                                className="rounded-xl border border-slate-300 bg-white px-2 py-2 text-sm"
+                              >
+                                <option value="github">GitHub</option>
+                                <option value="loom">Loom</option>
+                                <option value="figma">Figma</option>
+                              </select>
+                              <input
+                                type="url"
+                                aria-label={`${link.link_type} attachment URL`}
+                                placeholder="https://..."
+                                value={link.url}
+                                onChange={(event) =>
+                                  setSubmissionLinks((current) => ({
+                                    ...current,
+                                    [a.id]: (current[a.id] || []).map((item) =>
+                                      item.id === link.id ? { ...item, url: event.target.value } : item
+                                    ),
+                                  }))
+                                }
+                                className="min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Remove ${link.link_type} attachment`}
+                                onClick={() =>
+                                  setSubmissionLinks((current) => ({
+                                    ...current,
+                                    [a.id]: (current[a.id] || []).filter((item) => item.id !== link.id),
+                                  }))
+                                }
+                                className="rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                         <button
                           onClick={() => handleAssignmentSubmit(a.id)}
-                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
+                          disabled={assignmentSaving === a.id}
+                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                          Submit Project
+                          {assignmentSaving === a.id ? 'Submitting...' : 'Submit Project'}
                         </button>
                         {draftStatus[a.id] && (
                           <span

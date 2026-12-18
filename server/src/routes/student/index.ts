@@ -9,6 +9,7 @@ import rsvpRoutes from './rsvp.js';
 import checkinQrRoutes from './checkinQr.js';
 import sessionBookmarksRoutes from './sessionBookmarks.js';
 import assignmentDraftRoutes from './assignmentDrafts.js';
+import submissionLinksRoutes from './submissionLinks.js';
 
 const router = Router();
 
@@ -33,5 +34,6 @@ router.use('/rsvp', rsvpRoutes);
 router.use('/checkin-qr', checkinQrRoutes);
 router.use('/sessions', sessionBookmarksRoutes);
 router.use('/assignment-drafts', assignmentDraftRoutes);
+router.use('/submission-links', submissionLinksRoutes);
 
 export default router;

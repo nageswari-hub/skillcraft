@@ -94,6 +94,32 @@ export interface StudentAssignmentDraft {
   updated_at: string;
 }
 
+export type StudentSubmissionLinkType = 'github' | 'loom' | 'figma';
+
+export interface StudentSubmissionLink {
+  id: number;
+  assignment_id: number;
+  link_type: StudentSubmissionLinkType;
+  url: string;
+}
+
+export function fetchStudentSubmissionLinks(): Promise<{ links: StudentSubmissionLink[] }> {
+  return apiFetch<{ links: StudentSubmissionLink[] }>('/api/student/submission-links');
+}
+
+export function replaceStudentSubmissionLinks(
+  assignmentId: number,
+  links: Array<Pick<StudentSubmissionLink, 'link_type' | 'url'>>
+): Promise<{ links: StudentSubmissionLink[] }> {
+  return apiFetch<{ links: StudentSubmissionLink[] }>(
+    `/api/student/submission-links/${assignmentId}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ links }),
+    }
+  );
+}
+
 export function fetchStudentAssignmentDrafts(): Promise<{ drafts: StudentAssignmentDraft[] }> {
   return apiFetch<{ drafts: StudentAssignmentDraft[] }>('/api/student/assignment-drafts');
 }
