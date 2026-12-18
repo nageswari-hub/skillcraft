@@ -23,13 +23,23 @@ export function fetchAdminHealth(): Promise<AdminHealthResponse> {
   return apiFetch<AdminHealthResponse>('/api/admin/health');
 }
 
-export function fetchAuditLogs(params: { action?: string; q?: string } = {}): Promise<{
+export interface PaginationMeta {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export function fetchAuditLogs(params: { action?: string; q?: string; page?: number; pageSize?: number } = {}): Promise<{
   logs: AuditLogEntry[];
   actions: string[];
+  pagination: PaginationMeta;
 }> {
   const qs = new URLSearchParams();
   if (params.action) qs.set('action', params.action);
   if (params.q) qs.set('q', params.q);
+  if (params.page) qs.set('page', String(params.page));
+  if (params.pageSize) qs.set('pageSize', String(params.pageSize));
   const query = qs.toString();
   return apiFetch(`/api/admin/audit-logs${query ? `?${query}` : ''}`);
 }
@@ -113,8 +123,11 @@ export interface ManagedUser {
   suspension_reason: string;
 }
 
-export function fetchManagedUsers(): Promise<{ users: ManagedUser[] }> {
-  return apiFetch('/api/admin/users');
+export function fetchManagedUsers(page = 1, pageSize = 10): Promise<{
+  users: ManagedUser[];
+  pagination: PaginationMeta;
+}> {
+  return apiFetch(`/api/admin/users?page=${page}&pageSize=${pageSize}`);
 }
 
 export function updateUserRoleStatus(
@@ -339,8 +352,12 @@ export interface LedgerCohortRow {
   net_instructor_cents: number;
 }
 
-export function fetchAdminLedger(): Promise<{ summary: LedgerSummary; rows: LedgerCohortRow[] }> {
-  return apiFetch('/api/admin/ledger');
+export function fetchAdminLedger(page = 1, pageSize = 10): Promise<{
+  summary: LedgerSummary;
+  rows: LedgerCohortRow[];
+  pagination: PaginationMeta;
+}> {
+  return apiFetch(`/api/admin/ledger?page=${page}&pageSize=${pageSize}`);
 }
 
 export interface CertBranding {

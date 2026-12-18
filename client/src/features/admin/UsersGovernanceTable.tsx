@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, Download } from 'lucide-react';
-import { downloadAdminCsv, downloadUserGdprJson, fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
+import { downloadAdminCsv, downloadUserGdprJson, fetchManagedUsers, ManagedUser, PaginationMeta, updateUserRoleStatus } from './api';
 import { UserTimelineDrawer } from './UserTimelineDrawer';
 import { ConfirmActionDialog } from './ConfirmActionDialog';
+import { PaginationBar } from './PaginationBar';
 
 interface Props {
   currentUserId: number;
@@ -14,15 +15,18 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
   const [error, setError] = useState<string | null>(null);
   const [timelineUserId, setTimelineUserId] = useState<number | null>(null);
   const [confirmSuspendUser, setConfirmSuspendUser] = useState<ManagedUser | null>(null);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
 
-  const load = async () => {
-    const res = await fetchManagedUsers();
+  const load = async (targetPage = page) => {
+    const res = await fetchManagedUsers(targetPage, 10);
     setUsers(res.users);
+    if (res.pagination) setPagination(res.pagination);
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    void load(page);
+  }, [page]);
 
   const handleRoleChange = async (userId: number, role: ManagedUser['role']) => {
     setError(null);
@@ -158,6 +162,12 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        onPageChange={(next) => setPage(next)}
+      />
       <UserTimelineDrawer userId={timelineUserId} onClose={() => setTimelineUserId(null)} />
       <ConfirmActionDialog
         open={Boolean(confirmSuspendUser)}

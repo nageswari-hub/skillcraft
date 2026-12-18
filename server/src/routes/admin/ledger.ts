@@ -3,7 +3,14 @@ import { db } from '../../db.js';
 
 const router = Router();
 
-router.get('/', (_req, res) => {
+router.get('/', (req, res) => {
+  const page = Math.max(1, Number(req.query.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize ?? 10)));
+  const offset = (page - 1) * pageSize;
+
+  const total = (db.prepare('SELECT COUNT(*) as cnt FROM cohorts').get() as { cnt: number }).cnt;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
   const totals = db
     .prepare(
       `SELECT COALESCE(SUM(gross_cents), 0) as gross_cents,
@@ -48,9 +55,10 @@ router.get('/', (_req, res) => {
        LEFT JOIN enrollments e ON e.cohort_id = ch.id
        LEFT JOIN admin_refunds r ON r.enrollment_id = e.id
        GROUP BY ch.id
-       ORDER BY ch.id DESC`
+       ORDER BY ch.id DESC
+       LIMIT ? OFFSET ?`
     )
-    .all();
+    .all(pageSize, offset);
 
   const summary = {
     gross_cents: totals.gross_cents,
@@ -63,7 +71,7 @@ router.get('/', (_req, res) => {
     pending_payout_cents: payoutTotals.pending_payout_cents,
   };
 
-  res.json({ summary, rows });
+  res.json({ summary, rows, pagination: { page, pageSize, total, totalPages } });
 });
 
 export default router;

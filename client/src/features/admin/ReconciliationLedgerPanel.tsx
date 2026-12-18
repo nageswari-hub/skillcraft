@@ -1,18 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Download, Scale } from 'lucide-react';
 import { formatUSD } from '../../lib/api';
-import { downloadAdminCsv, fetchAdminLedger, LedgerCohortRow, LedgerSummary } from './api';
+import { downloadAdminCsv, fetchAdminLedger, LedgerCohortRow, LedgerSummary, PaginationMeta } from './api';
+import { PaginationBar } from './PaginationBar';
 
 export const ReconciliationLedgerPanel: React.FC = () => {
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
   const [rows, setRows] = useState<LedgerCohortRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, pageSize: 5, total: 0, totalPages: 1 });
 
   useEffect(() => {
-    fetchAdminLedger().then((res) => {
+    fetchAdminLedger(page, 5).then((res) => {
       setSummary(res.summary);
       setRows(res.rows);
+      if (res.pagination) setPagination(res.pagination);
     });
-  }, []);
+  }, [page]);
 
   if (!summary) return null;
 
@@ -82,6 +86,12 @@ export const ReconciliationLedgerPanel: React.FC = () => {
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        onPageChange={(next) => setPage(next)}
+      />
     </div>
   );
 };
