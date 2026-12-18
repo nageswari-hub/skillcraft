@@ -1,3 +1,4 @@
+import { PayoutMethodSettings } from '../features/instructor/payouts/PayoutMethodSettings';
 import { RevenueBreakdown } from '../features/instructor/payouts/RevenueBreakdown';
 import { PromotionalLinks } from '../features/instructor/payouts/PromotionalLinks';
 import { PeerReviewMatcher } from '../features/instructor/grading/PeerReviewMatcher';
@@ -185,6 +186,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     description: '',
     due_date: '2026-12-28',
   });
+  const [payoutMethod, setPayoutMethod] = useState('');
   const [payoutAmount, setPayoutAmount] = useState('');
   const [payoutNote, setPayoutNote] = useState('Monthly Cohort Settlement');
 
@@ -503,10 +505,11 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
   const handleRequestPayout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!payoutMethod) return;
     try {
       await apiFetch('/api/payouts/request', {
         method: 'POST',
-        body: JSON.stringify({ amount_dollars: Number(payoutAmount), reference_note: payoutNote }),
+        body: JSON.stringify({ amount_dollars: Number(payoutAmount), reference_note: payoutNote, method: payoutMethod }),
       });
       setBanner({ type: 'ok', text: 'Payout request submitted to Platform Admin!' });
       setPayoutAmount('');
@@ -1275,6 +1278,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
             </div>
           )}
 
+          {user.role === 'instructor' && <PayoutMethodSettings key={user.id} onPreferred={setPayoutMethod} />}
           {user.role === 'instructor' && <RevenueBreakdown courses={courses} />}
           {user.role === 'instructor' && <PromotionalLinks />}
 
@@ -1299,7 +1303,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-sm"
                 />
                 <button
-                  type="submit"
+                  disabled={!payoutMethod} type="submit"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
                 >
                   Request Payout
