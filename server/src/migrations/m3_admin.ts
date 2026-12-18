@@ -297,4 +297,20 @@ export function runAdminMigrations(db: DatabaseSync): void {
     insFf.run('cohort_waitlist_autopromote', 'Waitlist Auto-Promote', 'Automatically promote top waitlisted learner when a seat opens.', 0, 'Sophia Chen');
     insFf.run('linkedin_cert_share', 'LinkedIn 1-Click Credential', 'Enable direct Add-to-Profile button on public verify pages.', 1, 'Sophia Chen');
   }
+
+  // PR #24: Tuition & Capacity Guardrail Rules
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_guardrails (
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      min_price_cents INTEGER NOT NULL DEFAULT 4900,
+      max_price_cents INTEGER NOT NULL DEFAULT 250000,
+      min_capacity INTEGER NOT NULL DEFAULT 10,
+      max_capacity INTEGER NOT NULL DEFAULT 100,
+      max_discount_percent INTEGER NOT NULL DEFAULT 50,
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    INSERT OR IGNORE INTO admin_guardrails (id, min_price_cents, max_price_cents, min_capacity, max_capacity, max_discount_percent, updated_by)
+    VALUES (1, 4900, 250000, 10, 100, 50, 'Sophia Chen');
+  `);
 }
