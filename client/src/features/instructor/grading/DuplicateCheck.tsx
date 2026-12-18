@@ -1,32 +1,51 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PageControls, usePages } from '../PageControls';
+import { SubmissionWindow } from './SubmissionWindow';
 import { detectDuplicates, type DuplicateReport } from '../api';
 
 interface Props<T> {
   assignmentId: number;
   submissions: T[];
   enabled: boolean;
-  children: (submission: T, flagged: boolean) => ReactNode;
+  children: (submission: T, flagged: boolean, refresh: () => void) => ReactNode;
 }
 
 export function DuplicateCheck<T extends { id: number; submission_url: string }>({
   assignmentId, submissions, enabled, children,
 }: Props<T>) {
   const modal = useRef<HTMLDialogElement>(null);
-  const [result, setResult] = useState<{ report: DuplicateReport; version: string }>();
+  const [report, setReport] = useState<DuplicateReport>();
   const [onlyMatches, setOnlyMatches] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const version = JSON.stringify(submissions.map(s => [s.id, s.submission_url]));
-  const report = enabled && result?.version === version ? result.report : undefined;
-  const flagged = new Set(report?.groups.flatMap(group => group.submissions.map(s => s.submissionId)));
+  const panel = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!panel.current) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '400px' });
+    observer.observe(panel.current);
+    return () => observer.disconnect();
+  }, [enabled]);
+  const queue = usePages<{ submissions: T[] }>(
+    enabled && visible ? `/api/instructor/assignments/${assignmentId}/submissions` : undefined,
+    onlyMatches ? 'duplicates=true' : '',
+  );
+  const rows = enabled ? queue.data?.submissions : submissions;
+  const flagged = useMemo(() => new Set(report?.groups.flatMap(group =>
+    group.submissions.map(s => s.submissionId))), [report]);
 
   async function scan() {
     setLoading(true);
     setError('');
-    setResult(undefined);
-    setOnlyMatches(false);
     try {
-      setResult({ report: await detectDuplicates(assignmentId), version });
+      const next = await detectDuplicates(assignmentId);
+      setReport(next);
+      if (!next.duplicateCount) setOnlyMatches(false);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -37,9 +56,10 @@ export function DuplicateCheck<T extends { id: number; submission_url: string }>
   return (
     <>
       {enabled && (
-        <section className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+        <section ref={panel} className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+          <PageControls controls={queue.controls} label="submissions" statuses={['submitted', 'reviewed']} />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" disabled={loading || !submissions.length} onClick={scan}
+            <button type="button" disabled={loading} onClick={scan}
               className="rounded-lg bg-indigo-600 px-3 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
               {loading ? 'Checking submission links...' : 'Detect Duplicate Submissions'}
             </button>
@@ -52,7 +72,7 @@ export function DuplicateCheck<T extends { id: number; submission_url: string }>
               <>
                 <label className="flex items-center gap-2 text-slate-700">
                   <input type="checkbox" className="accent-indigo-600" checked={onlyMatches}
-                    onChange={e => setOnlyMatches(e.target.checked)} />
+                    onChange={e => { queue.controls.change({ page: 1 }); setOnlyMatches(e.target.checked); }} />
                   Duplicate Submissions
                 </label>
                 <button type="button" className="font-semibold text-indigo-700 underline"
@@ -87,8 +107,10 @@ export function DuplicateCheck<T extends { id: number; submission_url: string }>
           )}
         </section>
       )}
-      {!submissions.length && <p className="text-sm text-slate-500">No student submissions yet.</p>}
-      {submissions.filter(s => !report || !onlyMatches || flagged.has(s.id)).map(s => children(s, flagged.has(s.id)))}
+      {queue.loading && <p role="status">Loading submissions...</p>}
+      {queue.error && <p role="alert" className="text-rose-700">{queue.error} <button onClick={queue.refresh}>Retry</button></p>}
+      {rows?.length === 0 && <p className="text-sm text-slate-500">No submissions match this view.</p>}
+      {rows && <SubmissionWindow rows={rows} render={s => children(s, flagged.has(s.id), queue.refresh)} />}
     </>
   );
 }

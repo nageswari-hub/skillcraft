@@ -4,6 +4,16 @@ import { z } from 'zod';
 export const positiveId = z.number().int().positive().safe();
 export const pathId = z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(positiveId);
 export const validId = (value: unknown) => pathId.safeParse(value).success;
+export const pageQuery = z.object({
+  page: pathId.pipe(z.number().max(1000000)).default('1'),
+  limit: pathId.pipe(z.number().max(100)).default('25'),
+  search: z.string().trim().max(120).default(''),
+});
+
+export function pagination({ page, limit }: z.infer<typeof pageQuery>, total: number) {
+  const totalPages = Math.ceil(total / limit);
+  return { page: Math.min(page, totalPages || 1), limit, total, totalPages };
+}
 const requiredText = (limit: number) => z.string().trim().min(1, 'Required').max(limit);
 
 export function invalid(res: Response, reason: z.ZodError | string, field = 'id') {

@@ -10,6 +10,10 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_instructor_queue
+      ON submissions(assignment_id, submitted_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_instructor_assignments ON assignments(cohort_id, due_date);
+
     CREATE TABLE IF NOT EXISTS instructor_public_profiles (
       instructor_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       headline TEXT NOT NULL,

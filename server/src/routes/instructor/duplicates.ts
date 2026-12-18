@@ -45,6 +45,10 @@ router.get('/assignments/:id/duplicates', (req: AuthRequest, res) => {
     res.status(404).json({ error: 'Assignment not found.' });
     return;
   }
+  res.set('Cache-Control', 'no-store').json(duplicateReport(id));
+});
+
+export function duplicateReport(id: number) {
   const rows = db.prepare(`
     SELECT s.id AS submissionId, u.name AS studentName, s.submission_url AS url
     FROM submissions s JOIN users u ON u.id = s.student_id
@@ -61,7 +65,7 @@ router.get('/assignments/:id/duplicates', (req: AuthRequest, res) => {
   const groups = Array.from(byUrl, ([normalizedUrl, submissions]) => ({ normalizedUrl, submissions }))
     .filter(group => group.submissions.length > 1);
   const duplicateCount = groups.reduce((total, group) => total + group.submissions.length, 0);
-  res.set('Cache-Control', 'no-store').json({ duplicateCount, groups });
-});
+  return { duplicateCount, groups };
+}
 
 export default router;
