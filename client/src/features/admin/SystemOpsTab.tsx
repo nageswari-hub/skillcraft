@@ -4,6 +4,7 @@ import { BackupPanel } from './BackupPanel';
 import { BannersPanel } from './BannersPanel';
 import { WebhooksPanel } from './WebhooksPanel';
 import { ApiKeysPanel } from './ApiKeysPanel';
+import { EmailLogsPanel } from './EmailLogsPanel';
 
 export const SystemOpsTab: React.FC = () => {
   return (
@@ -13,6 +14,7 @@ export const SystemOpsTab: React.FC = () => {
       <BannersPanel />
       <WebhooksPanel />
       <ApiKeysPanel />
+      <EmailLogsPanel />
     </div>
   );
 };

@@ -18,6 +18,7 @@ import featureFlagsRoutes from './featureFlags.js';
 import backupRoutes from './backup.js';
 import guardrailsRoutes from './guardrails.js';
 import slaRoutes from './sla.js';
+import emailsRoutes from './emails.js';
 
 const router = Router();
 
@@ -28,7 +29,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-25',
+    version: 'pr-26',
     timestamp: new Date().toISOString(),
   });
 });
@@ -51,5 +52,6 @@ router.use('/feature-flags', featureFlagsRoutes);
 router.use('/backup', backupRoutes);
 router.use('/guardrails', guardrailsRoutes);
 router.use('/sla', slaRoutes);
+router.use('/emails', emailsRoutes);
 
 export default router;
