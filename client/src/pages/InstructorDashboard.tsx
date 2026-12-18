@@ -1,4 +1,13 @@
+import { SessionResources } from '../features/instructor/workshops/SessionResources';
+import { AtRiskStudents } from '../features/instructor/cohorts/AtRiskStudents';
+import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
+import { LivePolls } from '../features/instructor/workshops/LivePolls';
 import React, { useEffect, useState } from 'react';
+import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
+import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
+import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
+import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
+import { downloadAttendance, rotateCheckinCode, cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
   Plus,
@@ -10,11 +19,14 @@ import {
   Play,
   Square,
   Trash2,
+  ArrowUp,
+  ArrowDown,
   ExternalLink,
 } from 'lucide-react';
 import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
 
 interface Course {
+  is_draft: number;
   id: number;
   title: string;
   category: string;
@@ -54,6 +66,7 @@ interface Session {
   scheduled_at: string;
   duration_min: number;
   checkin_code: string;
+  checkin_rotated_at: string | null;
   status: 'scheduled' | 'live' | 'completed';
   attended_count: number;
   enrolled_count: number;
@@ -118,6 +131,7 @@ interface Props {
 
 export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [tab, setTab] = useState<'builder' | 'sessions' | 'reviews' | 'payouts'>('builder');
+  const [batchCourse, setBatchCourse] = useState<number | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -192,6 +206,18 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
+  const [apiStatus, setApiStatus] = useState('Checking…');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchInstructorHealth(controller.signal)
+      .then(({ ok, domain }) => setApiStatus(ok && domain === 'instructor' ? 'Connected' : 'Unavailable'))
+      .catch(() => {
+        if (!controller.signal.aborted) setApiStatus('Unavailable');
+      });
+    return () => controller.abort();
+  }, []);
+
   useEffect(() => {
     if (user && isInstructorOrAdmin) {
       void loadAll();
@@ -214,6 +240,42 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       </div>
     );
   }
+
+  const [copying, setCopying] = useState<number | null>(null);
+  const [editingDraft, setEditingDraft] = useState<number | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  const duplicateCourse = async (course: Course) => {
+    if (!window.confirm(`Duplicate "${course.title}" as a draft? Only the blueprint and modules will be copied. The draft may appear in the course catalog.`)) return;
+    setCopying(course.id);
+    try {
+      const copy = await cloneCourse(course.id);
+      setBanner({ type: 'ok', text: `Created draft "${copy.title}".` });
+      await loadAll();
+      setEditingDraft(copy.courseId);
+      requestAnimationFrame(() => document.getElementById(`course-${copy.courseId}`)?.scrollIntoView());
+    } catch (error) {
+      setBanner({ type: 'err', text: (error as Error).message });
+    } finally {
+      setCopying(null);
+    }
+  };
+
+  const saveDraft = async (event: React.FormEvent<HTMLFormElement>, id: number) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setSavingDraft(true);
+    try {
+      await updateDraft(id, String(data.get('title')), String(data.get('description')));
+      setEditingDraft(null);
+      setBanner({ type: 'ok', text: 'Draft changes saved.' });
+      await loadAll();
+    } catch (error) {
+      setBanner({ type: 'err', text: (error as Error).message });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -252,6 +314,30 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
+  const [savingSchedule, setSavingSchedule] = useState<number | null>(null);
+  const [scheduleMessage, setScheduleMessage] = useState<{ id: number; error: boolean; text: string } | null>(null);
+
+  const changeSchedule = async (id: number, changes: { moduleIds?: number[]; shiftDays?: number }) => {
+    setSavingSchedule(id);
+    setScheduleMessage(null);
+    try {
+      await updateModuleSchedule(id, changes);
+      await loadAll();
+      setScheduleMessage({ id, error: false, text: changes.moduleIds ? 'Module order saved.' : 'Drip schedule shifted.' });
+    } catch (error) {
+      setScheduleMessage({ id, error: true, text: (error as Error).message });
+    } finally {
+      setSavingSchedule(null);
+    }
+  };
+
+  const moveModule = (course: Course, index: number, direction: number) => {
+    const moduleIds = course.modules.map(m => m.id);
+    const target = index + direction;
+    [moduleIds[index], moduleIds[target]] = [moduleIds[target], moduleIds[index]];
+    void changeSchedule(course.id, { moduleIds });
+  };
+
   const handleDeleteModule = async (moduleId: number) => {
     await apiFetch(`/api/courses/modules/${moduleId}`, { method: 'DELETE' });
     await loadAll();
@@ -260,11 +346,11 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await apiFetch<{ checkin_code: string }>('/api/sessions', {
+      await apiFetch<{ checkin_code: string }>('/api/sessions', {
         method: 'POST',
         body: JSON.stringify(newSession),
       });
-      setBanner({ type: 'ok', text: `Live session created! Check-in code: ${res.checkin_code}` });
+      setBanner({ type: 'ok', text: `Live session created!` });
       setNewSession({ ...newSession, title: '' });
       await loadAll();
     } catch (err) {
@@ -277,24 +363,90 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     await loadAll();
   };
 
-  const openQr = async (s: Session) => {
-    const res = await apiFetch<{ qrDataUrl: string; checkin_code: string }>(`/api/sessions/${s.id}/qr`);
-    setQrModal({ title: s.title, code: res.checkin_code, qrDataUrl: res.qrDataUrl });
+  const [codeAction, setCodeAction] = useState<{ id: number; action: 'rotate' | 'copy' | 'qr' } | null>(null);
+  const [codeNotice, setCodeNotice] = useState<{ id: number; error: boolean; text: string } | null>(null);
+
+  const handleCode = async (s: Session, action: 'rotate' | 'copy' | 'qr') => {
+    if (codeAction) return;
+    setCodeAction({ id: s.id, action });
+    setCodeNotice(null);
+    try {
+      if (action === 'qr') {
+        const res = await apiFetch<{ qrDataUrl: string; checkin_code: string }>(`/api/sessions/${s.id}/qr`);
+        setQrModal({ title: s.title, code: res.checkin_code, qrDataUrl: res.qrDataUrl });
+        return;
+      }
+      if (action === 'copy') {
+        await navigator.clipboard.writeText(s.checkin_code);
+        setCodeNotice({ id: s.id, error: false, text: 'Code copied.' });
+        return;
+      }
+      const updated = await rotateCheckinCode(s.id);
+      setSessions(current => current.map(row => row.id === s.id ? { ...row, ...updated } : row));
+      setQrModal(null);
+      setCodeNotice({ id: s.id, error: false, text: 'Code rotated. The previous code has expired.' });
+    } catch (err) {
+      const text = action === 'copy' ? 'Clipboard unavailable. Select and copy the code manually.' : (err as Error).message;
+      setCodeNotice({ id: s.id, error: true, text });
+    } finally {
+      setCodeAction(null);
+    }
   };
+
+  const [rosterBusy, setRosterBusy] = useState(false);
+  const [rosterNotice, setRosterNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const rosterPath = (id: number) => user?.role === 'instructor'
+    ? `/api/instructor/sessions/${id}/roster` : `/api/sessions/${id}/roster`;
 
   const openRoster = async (s: Session) => {
-    const res = await apiFetch<{ roster: RosterStudent[] }>(`/api/sessions/${s.id}/roster`);
-    setActiveRoster({ sessionId: s.id, title: s.title, rows: res.roster });
+    setRosterBusy(true);
+    setRosterNotice(null);
+    try {
+      const res = await apiFetch<{ roster: RosterStudent[] }>(rosterPath(s.id));
+      setActiveRoster({ sessionId: s.id, title: s.title, rows: res.roster });
+    } catch (err) {
+      setBanner({ type: 'err', text: (err as Error).message });
+    } finally {
+      setRosterBusy(false);
+    }
   };
 
-  const toggleManualAttendance = async (sessionId: number, studentId: number, present: boolean) => {
-    await apiFetch(`/api/sessions/${sessionId}/attendance`, {
-      method: 'POST',
-      body: JSON.stringify({ student_id: studentId, present }),
-    });
-    const res = await apiFetch<{ roster: RosterStudent[] }>(`/api/sessions/${sessionId}/roster`);
-    setActiveRoster((prev) => (prev ? { ...prev, rows: res.roster } : null));
-    await loadAll();
+  const rosterAction = async (action: 'export' | 'manual' | 'excused', row?: RosterStudent) => {
+    if (!activeRoster || rosterBusy) return;
+    const { sessionId } = activeRoster;
+    setRosterBusy(true);
+    setRosterNotice(null);
+    try {
+      if (action === 'export') {
+        await downloadAttendance(sessionId);
+        setRosterNotice({ error: false, text: 'CSV download started.' });
+        return;
+      }
+      if (!row) return;
+      let result: { roster: RosterStudent[] };
+      if (action === 'excused') {
+        result = await apiFetch(`/api/instructor/sessions/${sessionId}/excused`, {
+          method: 'PATCH',
+          body: JSON.stringify({ studentId: row.student_id, excused: row.attendance_status !== 'excused' }),
+        });
+      } else {
+        await apiFetch(`/api/sessions/${sessionId}/attendance`, {
+          method: 'POST',
+          body: JSON.stringify({ student_id: row.student_id, present: row.attendance_status !== 'present' }),
+        });
+        result = await apiFetch(rosterPath(sessionId));
+      }
+      setActiveRoster({ ...activeRoster, rows: result.roster });
+      setSessions(current => current.map(s => s.id === sessionId ? {
+        ...s, attended_count: result.roster.filter(r => r.attendance_status === 'present').length,
+        enrolled_count: result.roster.length,
+      } : s));
+      setRosterNotice({ error: false, text: `Attendance updated for ${row.name}.` });
+    } catch (err) {
+      setRosterNotice({ error: true, text: (err as Error).message });
+    } finally {
+      setRosterBusy(false);
+    }
   };
 
   const handleGradeSubmission = async (submissionId: number) => {
@@ -348,6 +500,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
         <p className="text-sm text-slate-600">
           Build courses with recurring cohorts & drip schedules, run live check-ins, review submissions, and withdraw earnings.
         </p>
+        <p role="status" className="mt-1 text-xs text-slate-500">Instructor API: {apiStatus}</p>
       </div>
 
       {banner && (
@@ -394,6 +547,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {/* TAB 1: Course & Drip Builder */}
       {tab === 'builder' && (
         <div className="space-y-6">
+          {user?.role === 'instructor' && <AtRiskStudents courses={courses} />}
           <form onSubmit={handleCreateCourse} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Plus className="h-4 w-4 text-indigo-600" />
@@ -468,7 +622,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           </form>
 
           {courses.map((course) => (
-            <div key={course.id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div key={course.id} id={`course-${course.id}`} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-xs font-semibold text-indigo-600 uppercase">
@@ -481,9 +635,61 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 </span>
               </div>
 
+              {user?.role === 'instructor' && (
+                <>
+                  <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+                    {course.is_draft === 1 && (
+                      <>
+                        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs text-amber-800">Draft</span>
+                        <button type="button" disabled={savingDraft} className="text-indigo-700"
+                          onClick={() => setEditingDraft(course.id)}>Edit draft</button>
+                      </>
+                    )}
+                    <button type="button" disabled={copying !== null || savingDraft}
+                      onClick={() => duplicateCourse(course)}
+                      className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50">
+                      {copying === course.id ? 'Duplicating...' : 'Duplicate Course Blueprint'}
+                    </button>
+                  </div>
+                  {course.is_draft === 1 && editingDraft === course.id && (
+                    <form onSubmit={event => saveDraft(event, course.id)} className="space-y-3 rounded-xl bg-slate-50 p-4 text-sm">
+                      <label className="block font-medium">Course title
+                        <input name="title" required minLength={3} defaultValue={course.title}
+                          className="mt-1 w-full rounded-lg border border-slate-200 p-2" />
+                      </label>
+                      <label className="block font-medium">Description
+                        <textarea name="description" required minLength={10} defaultValue={course.description}
+                          className="mt-1 w-full rounded-lg border border-slate-200 p-2" />
+                      </label>
+                      <button disabled={savingDraft} className="mr-3 rounded-lg bg-indigo-600 px-3 py-2 text-white">
+                        {savingDraft ? 'Saving...' : 'Save draft'}
+                      </button>
+                      <button type="button" disabled={savingDraft} onClick={() => setEditingDraft(null)}>Cancel</button>
+                    </form>
+                  )}
+                  <SyllabusEditor courseId={course.id} />
+                </>
+              )}
+
               {/* Recurring Cohorts */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-3">
-                <div className="text-xs font-bold uppercase text-slate-500">Recurring Cohorts</div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold uppercase text-slate-500">Recurring Cohorts</div>
+                  {user?.role === 'instructor' && (
+                    <button type="button" onClick={() => setBatchCourse(course.id)}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700">
+                      Generate Recurring Cohorts
+                    </button>
+                  )}
+                </div>
+                {batchCourse === course.id && (
+                  <BatchGenerator courses={courses} initialCourse={course.id} onClose={() => setBatchCourse(null)}
+                    onCreated={count => {
+                      setBatchCourse(null);
+                      setBanner({ type: 'ok', text: `Created ${count} recurring cohort${count === 1 ? '' : 's'}.` });
+                      void loadAll();
+                    }} />
+                )}
                 <div className="grid md:grid-cols-3 gap-2.5">
                   {course.cohorts.map((ch) => (
                     <div key={ch.id} className="bg-white rounded-xl border border-slate-200 p-3 text-xs">
@@ -558,15 +764,43 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     + Add Cohort
                   </button>
                 </div>
+                {user?.role === 'instructor' && <WaitlistPanel cohorts={course.cohorts} onAdmitted={loadAll} />}
+                {user?.role === 'instructor' && <DripTimeline cohorts={course.cohorts} modules={course.modules} />}
               </div>
 
               {/* Drip Modules */}
               <div className="space-y-2">
                 <div className="text-xs font-bold uppercase text-slate-500">Drip Schedule Modules</div>
+                {user?.role === 'instructor' && course.modules.length > 0 && (
+                  <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={event => {
+                    event.preventDefault();
+                    const shiftDays = Number(new FormData(event.currentTarget).get('shiftDays'));
+                    if (!shiftDays) {
+                      setScheduleMessage({ id: course.id, error: true, text: 'Enter a positive or negative number of days.' });
+                      return;
+                    }
+                    void changeSchedule(course.id, { shiftDays });
+                  }}>
+                    <label className="text-slate-600">
+                      Shift all modules by
+                      <input name="shiftDays" type="number" required step="1" min="-180" max="180"
+                        placeholder="+/-" className="mx-2 w-20 rounded-lg border border-slate-200 p-2" />
+                      days
+                    </label>
+                    <button disabled={savingSchedule !== null}
+                      className="rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50">Apply shift</button>
+                    {savingSchedule === course.id && <span role="status">Saving...</span>}
+                    {scheduleMessage?.id === course.id && (
+                      <span role="status" className={scheduleMessage.error ? 'text-red-700' : 'text-emerald-700'}>
+                        {scheduleMessage.text}
+                      </span>
+                    )}
+                  </form>
+                )}
                 <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
-                  {course.modules.map((m) => (
+                  {course.modules.map((m, index) => (
                     <div key={m.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
-                      <div>
+                      <div className="flex-1">
                         <span className="font-mono text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded mr-2">
                           Day +{m.unlock_day}
                         </span>
@@ -575,7 +809,21 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                           ({m.lesson_type} · {m.duration_min}m)
                         </span>
                       </div>
+                      {user?.role === 'instructor' && (
+                        <div className="flex text-indigo-700">
+                          <button type="button" aria-label={`Move ${m.title} up`} className="p-1.5 disabled:opacity-25"
+                            disabled={index === 0 || savingSchedule !== null} onClick={() => moveModule(course, index, -1)}>
+                            <ArrowUp className="h-4 w-4" />
+                          </button>
+                          <button type="button" aria-label={`Move ${m.title} down`} className="p-1.5 disabled:opacity-25"
+                            disabled={index === course.modules.length - 1 || savingSchedule !== null}
+                            onClick={() => moveModule(course, index, 1)}>
+                            <ArrowDown className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
                       <button
+                        disabled={savingSchedule !== null}
                         onClick={() => handleDeleteModule(m.id)}
                         className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
                         title="Delete module"
@@ -716,7 +964,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
           <div className="grid gap-4">
             {sessions.map((s) => (
-              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2 text-xs">
                     <span
@@ -746,6 +994,27 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                       Attendance: {s.attended_count}/{s.enrolled_count}
                     </span>
                   </div>
+                  {user?.role === 'instructor' && <SessionResources sessionId={s.id} />}
+                  {user?.role === 'instructor' && s.status === 'live' && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                      <button type="button" disabled={!!codeAction} onClick={() => handleCode(s, 'rotate')}
+                        className="rounded-lg bg-indigo-600 px-3 py-2 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                        {codeAction?.id === s.id && codeAction.action === 'rotate' ? 'Rotating...' : 'Rotate Code'}
+                      </button>
+                      <button type="button" disabled={!!codeAction} onClick={() => handleCode(s, 'copy')}
+                        className="rounded-lg border border-slate-200 px-3 py-2 font-semibold hover:bg-slate-50 disabled:opacity-50">
+                        {codeAction?.id === s.id && codeAction.action === 'copy' ? 'Copying...' : 'Copy Code'}
+                      </button>
+                      <span className="text-slate-500">
+                        Last rotation: {s.checkin_rotated_at ? new Date(s.checkin_rotated_at).toLocaleString() : 'Never'}
+                      </span>
+                    </div>
+                  )}
+                  {codeNotice?.id === s.id && (
+                    <p role="status" className={`mt-2 text-xs ${codeNotice.error ? 'text-rose-700' : 'text-emerald-700'}`}>
+                      {codeNotice.text}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -766,18 +1035,21 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     </button>
                   )}
                   <button
-                    onClick={() => openQr(s)}
+                    disabled={!!codeAction}
+                    onClick={() => handleCode(s, 'qr')}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                   >
                     <QrCode className="h-3.5 w-3.5" /> Show Check-In QR
                   </button>
                   <button
-                    onClick={() => openRoster(s)}
+                    disabled={rosterBusy} onClick={() => openRoster(s)}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                   >
                     <Users className="h-3.5 w-3.5" /> Roster ({s.attended_count}/{s.enrolled_count})
                   </button>
+                  {user?.role === 'instructor' && <WorkshopQA sessionId={s.id} title={s.title} />}
                 </div>
+                {user?.role === 'instructor' && <LivePolls sessionId={s.id} status={s.status} />}
               </div>
             ))}
           </div>
@@ -1054,29 +1326,51 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {/* Roster Modal */}
       {activeRoster && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="font-bold text-lg text-slate-900">Attendance Roster · {activeRoster.title}</h3>
-              <button onClick={() => setActiveRoster(null)} className="text-xs text-slate-500 underline cursor-pointer">
-                Close
-              </button>
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center gap-3">
+              <h3 className="font-bold text-lg text-slate-900">Attendance Roster &middot; {activeRoster.title}</h3>
+              <button disabled={rosterBusy} onClick={() => setActiveRoster(null)} className="text-xs text-slate-500 underline">Close</button>
             </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              {(['present', 'absent', 'excused'] as const).map(status => (
+                <span key={status} className="capitalize text-slate-600">
+                  {status} {activeRoster.rows.filter(r => (r.attendance_status ?? 'absent') === status).length}
+                </span>
+              ))}
+              {user?.role === 'instructor' && (
+                <button disabled={rosterBusy} onClick={() => rosterAction('export')}
+                  className="ml-auto rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50">Export CSV</button>
+              )}
+            </div>
+            {rosterBusy && <p role="status" className="text-xs text-slate-500">Working...</p>}
+            {rosterNotice && <p role="status" className={`text-xs ${rosterNotice.error ? 'text-rose-700' : 'text-emerald-700'}`}>
+              {rosterNotice.text}
+            </p>}
             <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-              {activeRoster.rows.map((r) => {
-                const isPresent = r.attendance_status === 'present';
+              {!activeRoster.rows.length && <p className="text-sm text-slate-500">No enrolled students.</p>}
+              {activeRoster.rows.map(r => {
+                const present = r.attendance_status === 'present';
+                const excused = r.attendance_status === 'excused';
                 return (
-                  <div key={r.student_id} className="py-2.5 flex items-center justify-between">
-                    <div>
+                  <div key={r.student_id} className="py-3 flex flex-wrap items-center gap-3 text-xs">
+                    <div className="mr-auto">
                       <div className="text-sm font-semibold">{r.name}</div>
-                      <div className="text-xs text-slate-500">{r.email}</div>
+                      <div className="text-slate-500">{r.email}</div>
                     </div>
-                    <button
-                      onClick={() => toggleManualAttendance(activeRoster.sessionId, r.student_id, !isPresent)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                        isPresent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {isPresent ? `Present (${r.method})` : 'Mark Present'}
+                    <span className={`rounded-full px-2 py-1 font-semibold ${present ? 'bg-emerald-100 text-emerald-800' :
+                      excused ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                      {present ? `Present (${r.method})` : excused ? 'Excused' : 'Absent'}
+                    </span>
+                    {!present && user?.role === 'instructor' && (
+                      <label className="flex items-center gap-1.5">
+                        <input type="checkbox" checked={excused} disabled={rosterBusy} aria-label={`Excused for ${r.name}`}
+                          onChange={() => rosterAction('excused', r)} className="accent-indigo-600" />
+                        Excused
+                      </label>
+                    )}
+                    <button disabled={rosterBusy} onClick={() => rosterAction('manual', r)}
+                      className="rounded-lg border border-slate-200 px-3 py-1 font-semibold hover:bg-slate-50">
+                      {present ? 'Remove check-in' : 'Mark Present'}
                     </button>
                   </div>
                 );

@@ -1,10 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History } from 'lucide-react';
+import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History, RotateCcw } from 'lucide-react';
 import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
 import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
+import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
+import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
+import { PromoScopeManager } from '../features/admin/PromoScopeManager';
+import { BulkPromoGenerator } from '../features/admin/BulkPromoGenerator';
+import { PromoRedemptionsDrawer } from '../features/admin/PromoRedemptionsDrawer';
+import { RefundsTab } from '../features/admin/RefundsTab';
+import { FeeTiersPanel } from '../features/admin/FeeTiersPanel';
+import { PayoutRequestsTable } from '../features/admin/PayoutRequestsTable';
+import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedgerPanel';
+import { CertBrandingPanel } from '../features/admin/CertBrandingPanel';
+import { CertRegistryPanel } from '../features/admin/CertRegistryPanel';
 
 interface PromoCode {
   id: number;
@@ -78,13 +89,14 @@ interface Props {
 }
 
 export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
-  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit'>('payouts');
+  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit' | 'refunds'>('payouts');
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [instructorSummaries, setInstructorSummaries] = useState<InstructorSummary[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [certs, setCerts] = useState<CertificateRow[]>([]);
   const [courses, setCourses] = useState<CourseRow[]>([]);
+  const [redemptionPromoId, setRedemptionPromoId] = useState<number | null>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const [newPromo, setNewPromo] = useState({
@@ -243,6 +255,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           { id: 'cohorts', label: 'Cohort Governance', icon: CheckCircle },
           { id: 'certs', label: 'Certificate Registry', icon: Award },
           { id: 'users', label: 'Users & Roles', icon: Users },
+          { id: 'refunds', label: 'Refunds & Clawbacks', icon: RotateCcw },
           { id: 'audit', label: 'Audit Trail', icon: History },
         ].map((t) => {
           const Icon = t.icon;
@@ -296,67 +309,13 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
             ))}
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 font-bold text-sm">Payout Requests</div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                  <tr>
-                    <th className="px-6 py-3">Instructor</th>
-                    <th className="px-6 py-3">Note</th>
-                    <th className="px-6 py-3">Amount</th>
-                    <th className="px-6 py-3">Requested</th>
-                    <th className="px-6 py-3">Status</th>
-                    <th className="px-6 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {payouts.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-6 py-3">
-                        <div className="font-semibold">{p.instructor_name}</div>
-                        <div className="text-xs text-slate-500">{p.method}</div>
-                      </td>
-                      <td className="px-6 py-3 text-slate-600">{p.reference_note}</td>
-                      <td className="px-6 py-3 font-bold">{formatUSD(p.amount_cents)}</td>
-                      <td className="px-6 py-3 text-slate-500">{formatDate(p.requested_at)}</td>
-                      <td className="px-6 py-3">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
-                            p.status === 'paid'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : p.status === 'approved'
-                                ? 'bg-indigo-100 text-indigo-800'
-                                : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {p.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-3 text-right space-x-2">
-                        {p.status === 'pending' && (
-                          <button
-                            onClick={() => handleProcessPayout(p.id, 'approved')}
-                            className="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
-                          >
-                            Approve
-                          </button>
-                        )}
-                        {p.status !== 'paid' && (
-                          <button
-                            onClick={() => handleProcessPayout(p.id, 'paid')}
-                            className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold cursor-pointer"
-                          >
-                            Mark Paid
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <PayoutRequestsTable
+            payouts={payouts}
+            onProcessPayout={handleProcessPayout}
+            onRefresh={loadAll}
+          />
+          <FeeTiersPanel instructors={instructorSummaries} courses={courses} />
+          <ReconciliationLedgerPanel />
         </div>
       )}
 
@@ -439,7 +398,13 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                         {p.active ? 'ACTIVE' : 'PAUSED'}
                       </span>
                     </td>
-                    <td className="px-6 py-3 text-right">
+                    <td className="px-6 py-3 text-right space-x-2">
+                      <button
+                        onClick={() => setRedemptionPromoId(p.id)}
+                        className="px-3 py-1 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold cursor-pointer"
+                      >
+                        Redemptions
+                      </button>
                       <button
                         onClick={() => handleTogglePromo(p.id)}
                         className="px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
@@ -452,6 +417,8 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
               </tbody>
             </table>
           </div>
+          <PromoScopeManager courses={courses} />
+          <BulkPromoGenerator onCreated={loadAll} />
         </div>
       )}
 
@@ -492,90 +459,24 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
       {/* TAB 4: Certificate Registry */}
       {tab === 'certs' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-6 py-3">Cert ID</th>
-                <th className="px-6 py-3">Student</th>
-                <th className="px-6 py-3">Course & Cohort</th>
-                <th className="px-6 py-3">Score</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {certs.map((c) => (
-                <tr key={c.cert_code}>
-                  <td className="px-6 py-3 font-mono font-bold text-indigo-700">
-                    <Link to={`/verify/${c.cert_code}`} className="inline-flex items-center gap-1 hover:underline">
-                      {c.cert_code} <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </td>
-                  <td className="px-6 py-3 font-semibold">{c.student_name}</td>
-                  <td className="px-6 py-3 text-slate-600">
-                    {c.course_title} · {c.cohort_title}
-                  </td>
-                  <td className="px-6 py-3">{c.completion_score}/100</td>
-                  <td className="px-6 py-3">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
-                        c.status === 'valid' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                      }`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-3 text-right">
-                    <button
-                      onClick={() => handleToggleCertStatus(c.cert_code, c.status === 'valid' ? 'revoked' : 'valid')}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      {c.status === 'valid' ? 'Revoke' : 'Reinstate'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-4">
+          <CertBrandingPanel />
+          <CertRegistryPanel certs={certs} onUpdated={loadAll} />
         </div>
       )}
 
       {/* TAB 5: Users */}
       {tab === 'users' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-6 py-3">Name</th>
-                <th className="px-6 py-3">Email</th>
-                <th className="px-6 py-3">Role</th>
-                <th className="px-6 py-3">Enrollments</th>
-                <th className="px-6 py-3">Courses Owned</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td className="px-6 py-3 font-semibold">{u.name}</td>
-                  <td className="px-6 py-3 text-slate-600">{u.email}</td>
-                  <td className="px-6 py-3">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-slate-100 text-slate-800">
-                      {u.role}
-                    </span>
-                  </td>
-                  <td className="px-6 py-3">{u.enrollments_count}</td>
-                  <td className="px-6 py-3">{u.courses_count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-4">
+          <InstructorKycPanel />
+          <UsersGovernanceTable currentUserId={user.id} />
         </div>
       )}
 
       {/* TAB 6: Immutable Audit Trail */}
       {tab === 'audit' && <AuditLogsTab />}
+      {tab === 'refunds' && <RefundsTab />}
+      <PromoRedemptionsDrawer promoId={redemptionPromoId} onClose={() => setRedemptionPromoId(null)} />
     </div>
   );
 };
