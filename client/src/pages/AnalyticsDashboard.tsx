@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { TrendingUp, Users, Award, CheckCircle2, DollarSign, Sparkles } from 'lucide-react';
 import { apiFetch, User } from '../lib/api';
+import { RetentionHeatmap } from '../features/analytics/RetentionHeatmap';
 
 interface AnalyticsPayload {
   kpis: {
@@ -129,6 +130,9 @@ export const AnalyticsDashboard: React.FC<Props> = ({ user }) => {
           ))}
         </select>
       </div>
+
+      {/* Weekly Retention Heatmap (Analytics v2) */}
+      <RetentionHeatmap />
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

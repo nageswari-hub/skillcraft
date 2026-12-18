@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import bcrypt from 'bcryptjs';
 import path from 'node:path';
 import fs from 'node:fs';
+import { runAdminMigrations } from './migrations/m3_admin.js';
+import { runStudentMigrations } from './migrations/m1_student.js';
 const dataDir = path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
@@ -182,6 +184,8 @@ export function initDatabase() {
       processed_at TEXT
     );
   `);
+    runAdminMigrations(db);
+    runStudentMigrations(db);
     seedIfEmpty();
 }
 function seedIfEmpty() {
