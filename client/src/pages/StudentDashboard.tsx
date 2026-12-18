@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   Sparkles,
   Calendar,
+  QrCode,
 } from 'lucide-react';
 import { apiFetch, formatDate, formatDateTime, formatUSD, User } from '../lib/api';
 import { StudentHealthBadge } from '../features/student/StudentHealthBadge';
@@ -169,6 +170,10 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
   // Check-in inputs keyed by session id
   const [checkinCodes, setCheckinCodes] = useState<Record<number, string>>({});
+  const [qrCheckinSession, setQrCheckinSession] = useState<number | null>(null);
+  const [qrPayload, setQrPayload] = useState('');
+  const [qrSubmitting, setQrSubmitting] = useState(false);
+  const [qrError, setQrError] = useState('');
   // Assignment submission state
   const [submitForm, setSubmitForm] = useState<Record<number, { url: string; notes: string }>>({});
   // Peer review state keyed by submission id
@@ -253,6 +258,28 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       await loadAll();
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleQrCheckin = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (qrCheckinSession === null) return;
+    setQrSubmitting(true);
+    setQrError('');
+    try {
+      const res = await apiFetch<{ message: string }>('/api/student/checkin-qr', {
+        method: 'POST',
+        body: JSON.stringify({ payload: qrPayload.trim(), session_id: qrCheckinSession }),
+      });
+      notifyStudentActivityChanged();
+      setBanner({ type: 'ok', text: res.message });
+      setQrCheckinSession(null);
+      setQrPayload('');
+      await loadAll();
+    } catch (e) {
+      setQrError((e as Error).message);
+    } finally {
+      setQrSubmitting(false);
     }
   };
 
@@ -668,6 +695,18 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                           className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition cursor-pointer"
                         >
                           Check In Live
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQrCheckinSession(s.id);
+                            setQrPayload('');
+                            setQrError('');
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <QrCode className="h-4 w-4" />
+                          Scan / Paste QR
                         </button>
                       </div>
                     ) : (
@@ -1128,6 +1167,56 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {qrCheckinSession !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="student-qr-checkin-title"
+            onSubmit={handleQrCheckin}
+            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-indigo-600" />
+              <h3 id="student-qr-checkin-title" className="text-lg font-bold text-slate-900">
+                Workshop QR Check-In
+              </h3>
+            </div>
+            <p className="text-sm text-slate-600">
+              Paste the JSON payload from the live workshop QR code.
+            </p>
+            <label className="sr-only" htmlFor="student-qr-payload">QR payload</label>
+            <textarea
+              id="student-qr-payload"
+              required
+              rows={4}
+              maxLength={2048}
+              value={qrPayload}
+              onChange={(e) => setQrPayload(e.target.value)}
+              placeholder='{"type":"skillcraft-checkin","sessionId":1,"code":"LIVE26"}'
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+            />
+            {qrError && <p role="alert" className="text-sm text-rose-700">{qrError}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setQrCheckinSession(null)}
+                disabled={qrSubmitting}
+                className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={qrSubmitting || !qrPayload.trim()}
+                className="flex-1 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {qrSubmitting ? 'Checking in...' : 'Verify & Check In'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
       </StudentTabShell>
