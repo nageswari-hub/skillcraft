@@ -16,6 +16,7 @@ import waitlistRoutes from './waitlist.js';
 import transfersRoutes from './transfers.js';
 import referralsRoutes from './referrals.js';
 import invoicesRoutes from './invoices.js';
+import cohortPeersRoutes from './cohortPeers.js';
 
 const router = Router();
 
@@ -47,5 +48,6 @@ router.use('/waitlist', waitlistRoutes);
 router.use('/transfers', transfersRoutes);
 router.use('/referrals', referralsRoutes);
 router.use('/invoices', invoicesRoutes);
+router.use('/cohort', cohortPeersRoutes);
 
 export default router;

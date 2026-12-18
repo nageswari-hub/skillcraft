@@ -172,4 +172,11 @@ export function runStudentMigrations(db: DatabaseSync): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  const profileColumns = db.prepare('PRAGMA table_info(student_profiles)').all() as Array<{ name: string }>;
+  if (!profileColumns.some((column) => column.name === 'peer_directory_opt_in')) {
+    db.exec(
+      'ALTER TABLE student_profiles ADD COLUMN peer_directory_opt_in INTEGER NOT NULL DEFAULT 0 CHECK(peer_directory_opt_in IN (0, 1))'
+    );
+  }
 }

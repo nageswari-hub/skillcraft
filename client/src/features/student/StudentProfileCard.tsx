@@ -13,6 +13,7 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({ user }) 
     learning_goal: '',
     weekly_goal_hours: 5,
     weekly_progress_hours: 0,
+    peer_directory_opt_in: false,
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -34,7 +35,7 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({ user }) 
     try {
       const { profile: savedProfile } = await updateStudentProfile(profile);
       setProfile(savedProfile);
-      setMessage('Profile and weekly goal saved.');
+      setMessage('Profile settings and weekly goal saved.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to save student profile');
     } finally {
@@ -70,6 +71,22 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({ user }) 
           placeholder="What do you want to achieve?"
           className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
         />
+      </label>
+
+      <label className="flex items-start gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={profile.peer_directory_opt_in}
+          disabled={loading || saving}
+          onChange={(e) => setProfile({ ...profile, peer_directory_opt_in: e.target.checked })}
+          className="mt-0.5"
+        />
+        <span>
+          Show my name and avatar in my cohort peer directory
+          <span className="mt-0.5 block text-xs font-normal text-slate-500">
+            Only classmates in cohorts you join can see you.
+          </span>
+        </span>
       </label>
 
       <div>
@@ -128,7 +145,7 @@ export const StudentProfileCard: React.FC<StudentProfileCardProps> = ({ user }) 
         disabled={loading || saving}
         className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
       >
-        {loading ? 'Loading profile...' : saving ? 'Saving...' : 'Save Goal'}
+        {loading ? 'Loading profile...' : saving ? 'Saving...' : 'Save Profile & Goal'}
       </button>
     </form>
   );
