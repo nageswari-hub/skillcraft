@@ -15,6 +15,7 @@ import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
 import { LivePolls } from '../features/instructor/workshops/LivePolls';
 import React, { useEffect, useState } from 'react';
 import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
+import { BatchCertificates } from '../features/instructor/cohorts/BatchCertificates';
 import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
 import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
@@ -796,6 +797,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 </div>
                 {user?.role === 'instructor' && <Announcements cohorts={course.cohorts} />}
                 {user?.role === 'instructor' && <WaitlistPanel cohorts={course.cohorts} onAdmitted={loadAll} />}
+                {user?.role === 'instructor' && <BatchCertificates cohorts={course.cohorts} />}
                 {user?.role === 'instructor' && <DripTimeline cohorts={course.cohorts} modules={course.modules} />}
               </div>
 
