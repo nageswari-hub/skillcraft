@@ -281,6 +281,18 @@ export function saveRubricGrade(id: number, grade: {
   });
 }
 
+export interface DuplicateReport {
+  duplicateCount: number;
+  groups: Array<{
+    normalizedUrl: string;
+    submissions: Array<{ submissionId: number; studentName: string; url: string }>;
+  }>;
+}
+
+export function detectDuplicates(id: number) {
+  return apiFetch<DuplicateReport>(`/api/instructor/assignments/${id}/duplicates`);
+}
+
 export interface FeedbackMacroInput {
   title: string;
   feedback_text: string;
