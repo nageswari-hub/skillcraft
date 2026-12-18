@@ -1,3 +1,4 @@
+import { StatementButton } from '../features/instructor/payouts/StatementButton';
 import { PayoutMethodSettings } from '../features/instructor/payouts/PayoutMethodSettings';
 import { RevenueBreakdown } from '../features/instructor/payouts/RevenueBreakdown';
 import { PromotionalLinks } from '../features/instructor/payouts/PromotionalLinks';
@@ -1323,6 +1324,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     <th className="px-6 py-3">Note</th>
                     <th className="px-6 py-3">Amount</th>
                     <th className="px-6 py-3">Status</th>
+                    {user.role === 'instructor' && <th className="px-6 py-3">Statement</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1345,6 +1347,9 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                           {p.status}
                         </span>
                       </td>
+                      {user.role === 'instructor' && (
+                        <td className="px-6 py-3"><StatementButton payoutId={p.id} /></td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
