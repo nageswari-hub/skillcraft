@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
 import notesRoutes from './notes.js';
 import calendarRoutes from './calendar.js';
+import profileRoutes from './profile.js';
 
 const router = Router();
 
@@ -19,5 +20,6 @@ router.get('/health', (_req, res) => {
 
 router.use('/notes', notesRoutes);
 router.use('/calendar.ics', calendarRoutes);
+router.use('/profile', profileRoutes);
 
 export default router;
