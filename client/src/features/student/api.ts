@@ -7,6 +7,23 @@ export interface StudentHealthResponse {
   timestamp: string;
 }
 
+export interface StudentProfile {
+  learning_goal: string;
+  weekly_goal_hours: number;
+  weekly_progress_hours: number;
+}
+
+export function fetchStudentProfile(): Promise<{ profile: StudentProfile }> {
+  return apiFetch<{ profile: StudentProfile }>('/api/student/profile');
+}
+
+export function updateStudentProfile(profile: StudentProfile): Promise<{ profile: StudentProfile }> {
+  return apiFetch<{ profile: StudentProfile }>('/api/student/profile', {
+    method: 'PUT',
+    body: JSON.stringify(profile),
+  });
+}
+
 export function fetchStudentHealth(): Promise<StudentHealthResponse> {
   return apiFetch<StudentHealthResponse>('/api/student/health');
 }

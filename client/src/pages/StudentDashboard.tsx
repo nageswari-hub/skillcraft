@@ -20,6 +20,7 @@ import { StudentHealthBadge } from '../features/student/StudentHealthBadge';
 import { StudentTabShell } from '../features/student/StudentTabShell';
 import { StudyNotesSection } from '../features/student/StudyNotesSection';
 import { DripCountdownChip, ExportCalendarButton } from '../features/student/DripCountdownChip';
+import { StudentProfileCard } from '../features/student/StudentProfileCard';
 
 interface DripModule {
   id: number;
@@ -393,6 +394,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           <div className="text-xs text-slate-500 mt-1">QR + PDF verifiable</div>
         </div>
       </div>
+
+      <StudentProfileCard user={user} />
 
       {/* Sub-navigation Tabs */}
       <StudentTabShell
