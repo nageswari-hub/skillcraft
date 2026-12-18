@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Clock } from 'lucide-react';
-import { fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
+import { Clock, Download } from 'lucide-react';
+import { downloadUserGdprJson, fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
 import { UserTimelineDrawer } from './UserTimelineDrawer';
 
 interface Props {
@@ -43,6 +43,17 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
     } catch (e) {
       setError((e as Error).message);
     }
+  };
+
+  const handleExportGdpr = async (userId: number) => {
+    const json = await downloadUserGdprJson(userId);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `skillcraft-gdpr-user-${userId}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -101,6 +112,13 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
                       onChange={(e) => setReasons({ ...reasons, [u.id]: e.target.value })}
                       className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs w-36"
                     />
+                    <button
+                      type="button"
+                      onClick={() => void handleExportGdpr(u.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold cursor-pointer"
+                    >
+                      <Download className="h-3 w-3" /> GDPR
+                    </button>
                     <button
                       type="button"
                       onClick={() => setTimelineUserId(u.id)}
