@@ -281,6 +281,34 @@ export function saveRubricGrade(id: number, grade: {
   });
 }
 
+export interface PeerPair {
+  reviewerId: number;
+  reviewerName: string;
+  revieweeId: number;
+  revieweeName: string;
+  submissionId: number;
+}
+
+export interface PeerPlan {
+  eligibleCount: number;
+  required: number;
+  pairs: PeerPair[];
+  preview: PeerPair[];
+  version: string;
+}
+
+const peerPath = (id: number) => `/api/instructor/assignments/${id}/assign-peers`;
+
+export function fetchPeerPlan(id: number, signal: AbortSignal) {
+  return apiFetch<PeerPlan>(peerPath(id), { signal });
+}
+
+export function assignPeers(id: number, version: string) {
+  return apiFetch<{ added: number }>(peerPath(id), {
+    method: 'POST', body: JSON.stringify({ version }),
+  });
+}
+
 export interface DuplicateReport {
   duplicateCount: number;
   groups: Array<{

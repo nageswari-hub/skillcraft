@@ -1,3 +1,4 @@
+import { PeerReviewMatcher } from '../features/instructor/grading/PeerReviewMatcher';
 import { RubricGradingDrawer } from '../features/instructor/grading/RubricGradingDrawer';
 import { DuplicateCheck } from '../features/instructor/grading/DuplicateCheck';
 import { Announcements } from '../features/instructor/cohorts/Announcements';
@@ -1141,6 +1142,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
               </div>
 
               {user?.role === 'instructor' && <AssignmentRubric assignmentId={a.id} />}
+              {user?.role === 'instructor' && <PeerReviewMatcher assignmentId={a.id} />}
               <div className="space-y-3">
                 <DuplicateCheck assignmentId={a.id} submissions={a.submissions} enabled={user?.role === 'instructor'}>
                   {(sub, flagged) => (
