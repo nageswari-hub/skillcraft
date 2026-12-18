@@ -273,4 +273,28 @@ export function runAdminMigrations(db: DatabaseSync): void {
       revoked_at TEXT
     );
   `);
+
+  // PR #21: Feature Flags Console
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_feature_flags (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      flag_key TEXT UNIQUE NOT NULL,
+      label TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      enabled INTEGER NOT NULL DEFAULT 0,
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const ffCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_feature_flags').get() as { cnt: number }).cnt;
+  if (ffCnt === 0) {
+    const insFf = db.prepare(
+      'INSERT OR IGNORE INTO admin_feature_flags (flag_key, label, description, enabled, updated_by) VALUES (?, ?, ?, ?, ?)'
+    );
+    insFf.run('live_workshop_polls', 'Live Workshop Polls', 'Allow instructors to launch real-time pulse polls during live check-ins.', 1, 'Sophia Chen');
+    insFf.run('ai_peer_matching', 'Smart Peer Review Matching', 'Automatically pair cohort learners with <2 peer reviews.', 1, 'Sophia Chen');
+    insFf.run('cohort_waitlist_autopromote', 'Waitlist Auto-Promote', 'Automatically promote top waitlisted learner when a seat opens.', 0, 'Sophia Chen');
+    insFf.run('linkedin_cert_share', 'LinkedIn 1-Click Credential', 'Enable direct Add-to-Profile button on public verify pages.', 1, 'Sophia Chen');
+  }
 }

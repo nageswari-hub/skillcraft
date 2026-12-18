@@ -523,3 +523,43 @@ export function createApiKey(label: string, scopes: string): Promise<{ id: numbe
 export function revokeApiKey(id: number): Promise<{ ok: boolean }> {
   return apiFetch(`/api/admin/api-keys/${id}/revoke`, { method: 'PATCH' });
 }
+
+export interface FeatureFlag {
+  id: number;
+  flag_key: string;
+  label: string;
+  description: string;
+  enabled: number;
+  updated_by: string;
+  updated_at: string;
+}
+
+export function fetchFeatureFlags(): Promise<{ flags: FeatureFlag[] }> {
+  return apiFetch('/api/admin/feature-flags');
+}
+
+export function toggleFeatureFlag(id: number): Promise<{ ok: boolean; enabled: boolean }> {
+  return apiFetch(`/api/admin/feature-flags/${id}/toggle`, { method: 'PATCH' });
+}
+
+export interface DbTableSummary {
+  name: string;
+  rows: number;
+}
+
+export function fetchBackupSummary(): Promise<{
+  tables: DbTableSummary[];
+  size_bytes: number;
+  generated_at: string;
+}> {
+  return apiFetch('/api/admin/backup/summary');
+}
+
+export async function downloadDbSnapshot(): Promise<string> {
+  const token = localStorage.getItem('skillcraft_token');
+  const res = await fetch('/api/admin/backup/snapshot', {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error('Failed to export database snapshot');
+  return res.text();
+}
