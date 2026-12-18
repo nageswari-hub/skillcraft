@@ -34,6 +34,24 @@ export interface StudentSessionRsvp {
   remind_me: number;
 }
 
+export interface StudentPeerQueueItem {
+  submission_id: number;
+  assignment_id: number;
+  assignment_title: string;
+  due_date: string;
+  max_score: number;
+  student_id: number;
+  student_name: string;
+  submission_url: string;
+  notes: string;
+  submitted_at: string;
+  peer_review_count: number;
+}
+
+export function fetchStudentPeerQueue(): Promise<{ queue: StudentPeerQueueItem[] }> {
+  return apiFetch<{ queue: StudentPeerQueueItem[] }>('/api/student/peer-queue');
+}
+
 export interface StudentSessionBookmark {
   id: number;
   session_id: number;

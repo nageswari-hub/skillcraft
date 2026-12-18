@@ -28,6 +28,7 @@ import { SessionReplayBookmarks } from '../features/student/SessionReplayBookmar
 import {
   deleteStudentAssignmentDraft,
   fetchStudentAssignmentDrafts,
+  fetchStudentPeerQueue,
   fetchStudentSubmissionLinks,
   fetchStudentRsvps,
   notifyStudentActivityChanged,
@@ -35,7 +36,11 @@ import {
   saveStudentAssignmentDraft,
   updateStudentRsvp,
 } from '../features/student/api';
-import type { StudentAssignmentDraft, StudentSubmissionLink } from '../features/student/api';
+import type {
+  StudentAssignmentDraft,
+  StudentPeerQueueItem,
+  StudentSubmissionLink,
+} from '../features/student/api';
 import type { StudentSessionRsvp } from '../features/student/api';
 
 interface DripModule {
@@ -170,6 +175,9 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [rsvps, setRsvps] = useState<Record<number, StudentSessionRsvp>>({});
   const [rsvpSaving, setRsvpSaving] = useState<number | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [peerQueue, setPeerQueue] = useState<StudentPeerQueueItem[]>([]);
+  const [guidedReview, setGuidedReview] = useState<StudentPeerQueueItem | null>(null);
+  const [peerReviewSubmitting, setPeerReviewSubmitting] = useState(false);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [catalog, setCatalog] = useState<CatalogCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -208,7 +216,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
@@ -217,10 +225,12 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         fetchStudentRsvps(),
         fetchStudentAssignmentDrafts(),
         fetchStudentSubmissionLinks(),
+        fetchStudentPeerQueue(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
       setAssignments(asgRes.assignments);
+      setPeerQueue(queueRes.queue);
       setCertificates(certRes.certificates);
       setCatalog(catRes.courses);
       setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
@@ -431,20 +441,24 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
   const handlePeerReview = async (submissionId: number) => {
     const form = peerForm[submissionId];
-    if (!form?.feedback) {
+    if (!form?.feedback.trim()) {
       setBanner({ type: 'err', text: 'Please write constructive peer review feedback' });
       return;
     }
+    setPeerReviewSubmitting(true);
     try {
       await apiFetch(`/api/assignments/submissions/${submissionId}/peer-review`, {
         method: 'POST',
-        body: JSON.stringify({ rating: form.rating || 5, score: form.score || 90, feedback: form.feedback }),
+        body: JSON.stringify({ rating: form.rating ?? 5, score: form.score ?? 90, feedback: form.feedback }),
       });
+      setGuidedReview(null);
       notifyStudentActivityChanged();
       setBanner({ type: 'ok', text: 'Peer review recorded!' });
       await loadAll();
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setPeerReviewSubmitting(false);
     }
   };
 
@@ -854,6 +868,24 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           {/* TAB 3: Assignments & Peer Review */}
           {tab === 'assignments' && (
             <div className="space-y-6">
+              {peerQueue.length > 0 && (
+                <div className="flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="font-bold text-indigo-950">Guided peer review queue</div>
+                    <p className="mt-1 text-sm text-indigo-800">
+                      {peerQueue.filter((item) => item.peer_review_count < 2).length} submission(s) have fewer
+                      than 2 reviews. Start with {peerQueue[0].student_name} on {peerQueue[0].assignment_title}.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGuidedReview(peerQueue[0])}
+                    className="shrink-0 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800"
+                  >
+                    Review next peer
+                  </button>
+                </div>
+              )}
               {assignments.map((a) => (
                 <div key={a.id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -915,6 +947,122 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                                 <ExternalLink className="h-3 w-3" />
                               </a>
                             ))}
+                            {guidedReview && (
+                              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+                                <section
+                                  role="dialog"
+                                  aria-modal="true"
+                                  aria-labelledby="guided-peer-review-title"
+                                  className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+                                >
+                                  <div className="flex items-start justify-between gap-4">
+                                    <div>
+                                      <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Guided peer review</p>
+                                      <h2 id="guided-peer-review-title" className="mt-1 text-xl font-bold text-slate-900">
+                                        {guidedReview.assignment_title}
+                                      </h2>
+                                      <p className="mt-1 text-sm text-slate-600">
+                                        Review {guidedReview.student_name} · {guidedReview.peer_review_count} existing review(s)
+                                      </p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      aria-label="Close guided peer review"
+                                      onClick={() => setGuidedReview(null)}
+                                      className="rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+                                    >
+                                      Close
+                                    </button>
+                                  </div>
+                                  <div className="mt-5 space-y-4">
+                                    <div className="rounded-xl bg-slate-50 p-4">
+                                      <a
+                                        href={guidedReview.submission_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="break-all text-sm font-semibold text-indigo-700 hover:underline"
+                                      >
+                                        Open project submission
+                                        <ExternalLink className="ml-1 inline h-3.5 w-3.5" />
+                                      </a>
+                                      {guidedReview.notes && (
+                                        <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{guidedReview.notes}</p>
+                                      )}
+                                    </div>
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                      <label className="space-y-1 text-sm font-semibold text-slate-700">
+                                        Rating
+                                        <select
+                                          value={peerForm[guidedReview.submission_id]?.rating ?? 5}
+                                          onChange={(event) =>
+                                            setPeerForm((current) => ({
+                                              ...current,
+                                              [guidedReview.submission_id]: {
+                                                rating: Number(event.target.value),
+                                                score: current[guidedReview.submission_id]?.score ?? 90,
+                                                feedback: current[guidedReview.submission_id]?.feedback || '',
+                                              },
+                                            }))
+                                          }
+                                          className="w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
+                                        >
+                                          {[5, 4, 3, 2, 1].map((rating) => (
+                                            <option key={rating} value={rating}>{rating} stars</option>
+                                          ))}
+                                        </select>
+                                      </label>
+                                      <label className="space-y-1 text-sm font-semibold text-slate-700">
+                                        Suggested score
+                                        <input
+                                          type="number"
+                                          min={0}
+                                          max={100}
+                                          value={peerForm[guidedReview.submission_id]?.score ?? 90}
+                                          onChange={(event) =>
+                                            setPeerForm((current) => ({
+                                              ...current,
+                                              [guidedReview.submission_id]: {
+                                                rating: current[guidedReview.submission_id]?.rating ?? 5,
+                                                score: Number(event.target.value),
+                                                feedback: current[guidedReview.submission_id]?.feedback || '',
+                                              },
+                                            }))
+                                          }
+                                          className="w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
+                                        />
+                                      </label>
+                                    </div>
+                                    <label className="block space-y-1 text-sm font-semibold text-slate-700">
+                                      Constructive feedback
+                                      <textarea
+                                        rows={4}
+                                        value={peerForm[guidedReview.submission_id]?.feedback || ''}
+                                        onChange={(event) =>
+                                          setPeerForm((current) => ({
+                                            ...current,
+                                            [guidedReview.submission_id]: {
+                                              rating: current[guidedReview.submission_id]?.rating ?? 5,
+                                              score: current[guidedReview.submission_id]?.score ?? 90,
+                                              feedback: event.target.value,
+                                            },
+                                          }))
+                                        }
+                                        placeholder="Share a helpful strength and one actionable suggestion..."
+                                        className="w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
+                                      />
+                                    </label>
+                                    <button
+                                      type="button"
+                                      disabled={peerReviewSubmitting}
+                                      onClick={() => void handlePeerReview(guidedReview.submission_id)}
+                                      className="w-full rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60"
+                                    >
+                                      {peerReviewSubmitting ? 'Submitting review...' : 'Submit peer review'}
+                                    </button>
+                                  </div>
+                                </section>
+                              </div>
+                            )}
                           </div>
                         )}
                         {a.my_submission.notes && <p className="text-xs text-slate-600">{a.my_submission.notes}</p>}

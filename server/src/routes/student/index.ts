@@ -10,6 +10,7 @@ import checkinQrRoutes from './checkinQr.js';
 import sessionBookmarksRoutes from './sessionBookmarks.js';
 import assignmentDraftRoutes from './assignmentDrafts.js';
 import submissionLinksRoutes from './submissionLinks.js';
+import peerQueueRoutes from './peerQueue.js';
 
 const router = Router();
 
@@ -35,5 +36,6 @@ router.use('/checkin-qr', checkinQrRoutes);
 router.use('/sessions', sessionBookmarksRoutes);
 router.use('/assignment-drafts', assignmentDraftRoutes);
 router.use('/submission-links', submissionLinksRoutes);
+router.use('/peer-queue', peerQueueRoutes);
 
 export default router;
