@@ -24,6 +24,7 @@ import { DripCountdownChip, ExportCalendarButton } from '../features/student/Dri
 import { StudentProfileCard } from '../features/student/StudentProfileCard';
 import { ModuleDiscussion } from '../features/student/ModuleDiscussion';
 import { StudentStreakCard } from '../features/student/StudentStreakCard';
+import { SessionReplayBookmarks } from '../features/student/SessionReplayBookmarks';
 import {
   fetchStudentRsvps,
   notifyStudentActivityChanged,
@@ -645,6 +646,13 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                         Attendance: {s.attended_count}/{s.enrolled_count} checked in
                       </span>
                     </div>
+                    {s.status === 'completed' && (
+                      <SessionReplayBookmarks
+                        sessionId={s.id}
+                        meetingUrl={s.meeting_url}
+                        durationMin={s.duration_min}
+                      />
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
