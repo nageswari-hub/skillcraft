@@ -163,5 +163,13 @@ export function runStudentMigrations(db: DatabaseSync): void {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_student_transfer_pending
       ON student_transfer_requests(source_enrollment_id)
       WHERE status = 'pending';
+
+    CREATE TABLE IF NOT EXISTS student_referrals (
+      student_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      referral_code TEXT NOT NULL UNIQUE,
+      saved_promo_codes TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }
