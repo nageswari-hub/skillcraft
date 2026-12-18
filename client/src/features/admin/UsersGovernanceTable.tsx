@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Clock, Download } from 'lucide-react';
 import { downloadUserGdprJson, fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
 import { UserTimelineDrawer } from './UserTimelineDrawer';
+import { ConfirmActionDialog } from './ConfirmActionDialog';
 
 interface Props {
   currentUserId: number;
@@ -12,6 +13,7 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
   const [reasons, setReasons] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [timelineUserId, setTimelineUserId] = useState<number | null>(null);
+  const [confirmSuspendUser, setConfirmSuspendUser] = useState<ManagedUser | null>(null);
 
   const load = async () => {
     const res = await fetchManagedUsers();
@@ -129,7 +131,10 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
                     <button
                       type="button"
                       disabled={u.id === currentUserId}
-                      onClick={() => void handleToggleSuspend(u)}
+                      onClick={() => {
+                        if (u.suspended) void handleToggleSuspend(u);
+                        else setConfirmSuspendUser(u);
+                      }}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         u.suspended ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
                       }`}
@@ -144,6 +149,18 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
         </table>
       </div>
       <UserTimelineDrawer userId={timelineUserId} onClose={() => setTimelineUserId(null)} />
+      <ConfirmActionDialog
+        open={Boolean(confirmSuspendUser)}
+        title={`Suspend ${confirmSuspendUser?.name ?? 'User'}?`}
+        description="Suspending revokes governance trust access until restored by a Platform Admin."
+        confirmLabel="Confirm Suspension"
+        onCancel={() => setConfirmSuspendUser(null)}
+        onConfirm={() => {
+          const target = confirmSuspendUser;
+          setConfirmSuspendUser(null);
+          if (target) void handleToggleSuspend(target);
+        }}
+      />
     </div>
   );
 };

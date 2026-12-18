@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCheck, Download, ShieldAlert } from 'lucide-react';
 import { formatDate, formatUSD } from '../../lib/api';
 import { batchPayPayouts, downloadPayoutsAchCsv, fetchPayoutHolds, PayoutHold, togglePayoutHold } from './api';
+import { ConfirmActionDialog } from './ConfirmActionDialog';
 
 export interface PayoutRow {
   id: number;
@@ -35,6 +36,7 @@ export const PayoutRequestsTable: React.FC<Props> = ({ payouts, onProcessPayout,
   const [holds, setHolds] = useState<Record<number, PayoutHold>>({});
   const [holdModalId, setHoldModalId] = useState<number | null>(null);
   const [holdReason, setHoldReason] = useState('');
+  const [confirmBatchOpen, setConfirmBatchOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const loadHolds = async () => {
@@ -101,7 +103,7 @@ export const PayoutRequestsTable: React.FC<Props> = ({ payouts, onProcessPayout,
           {selected.length > 0 && (
             <button
               type="button"
-              onClick={() => void handleBatchPay()}
+              onClick={() => setConfirmBatchOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
             >
               <CheckCheck className="h-3.5 w-3.5" />
@@ -255,6 +257,18 @@ export const PayoutRequestsTable: React.FC<Props> = ({ payouts, onProcessPayout,
           </form>
         </div>
       )}
+
+      <ConfirmActionDialog
+        open={confirmBatchOpen}
+        title={`Settle ${selected.length} Payout(s) & Export ACH CSV?`}
+        description="This immediately marks all selected non-held payouts as PAID and records an immutable audit event."
+        confirmLabel="Confirm Batch Settlement"
+        onCancel={() => setConfirmBatchOpen(false)}
+        onConfirm={() => {
+          setConfirmBatchOpen(false);
+          void handleBatchPay();
+        }}
+      />
     </div>
   );
 };

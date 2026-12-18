@@ -30,7 +30,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-27',
+    version: 'pr-28',
     timestamp: new Date().toISOString(),
   });
 });
