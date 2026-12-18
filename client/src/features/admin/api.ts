@@ -602,3 +602,32 @@ export function saveGuardrails(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface GradingSlaPending {
+  submission_id: number;
+  submitted_at: string;
+  hours_pending: number;
+  overdue: boolean;
+  student_name: string;
+  assignment_title: string;
+  cohort_title: string;
+  course_title: string;
+  instructor_id: number;
+  instructor_name: string;
+}
+
+export interface InstructorSlaStat {
+  instructor_id: number;
+  instructor_name: string;
+  pending_count: number;
+  overdue_count: number;
+  avg_turnaround_hours: number | null;
+}
+
+export function fetchGradingSla(thresholdHours = 72): Promise<{
+  threshold_hours: number;
+  pending: GradingSlaPending[];
+  instructor_stats: InstructorSlaStat[];
+}> {
+  return apiFetch(`/api/admin/sla/grading?thresholdHours=${thresholdHours}`);
+}

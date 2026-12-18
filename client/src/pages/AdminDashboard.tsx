@@ -6,6 +6,7 @@ import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
 import { GuardrailsPanel } from '../features/admin/GuardrailsPanel';
+import { GradingSlaPanel } from '../features/admin/GradingSlaPanel';
 import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
 import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
 import { PromoScopeManager } from '../features/admin/PromoScopeManager';
@@ -432,6 +433,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         <div className="space-y-4">
           <CourseApprovalsPanel />
           <GuardrailsPanel />
+          <GradingSlaPanel />
           {courses.map((crs) => (
             <div key={crs.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <div className="font-bold text-slate-900">
