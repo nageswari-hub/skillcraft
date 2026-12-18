@@ -1,18 +1,10 @@
 import { Router } from 'express';
+import healthRoutes from './health.js';
+import { validateDateRange } from './dateRangeMiddleware.js';
 
 const router = Router();
 
-/**
- * GET /api/analytics/v2/health
- * Confirms the isolated analytics v2 module is mounted and available.
- */
-router.get('/health', (_req, res) => {
-  res.json({
-    ok: true,
-    domain: 'analytics-v2',
-    version: 'pr-01',
-    timestamp: new Date().toISOString(),
-  });
-});
+router.use('/', healthRoutes);
+router.use(validateDateRange);
 
 export default router;
