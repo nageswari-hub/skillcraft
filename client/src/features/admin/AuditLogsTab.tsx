@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { History, Plus, Search } from 'lucide-react';
 import { formatDateTime } from '../../lib/api';
-import { AuditLogEntry, fetchAuditLogs, recordAuditNote } from './api';
+import { AuditLogEntry, fetchAuditLogs, PaginationMeta, recordAuditNote } from './api';
+import { PaginationBar } from './PaginationBar';
 
 export const AuditLogsTab: React.FC = () => {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
@@ -9,22 +10,30 @@ export const AuditLogsTab: React.FC = () => {
   const [actionFilter, setActionFilter] = useState('');
   const [search, setSearch] = useState('');
   const [note, setNote] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = async (targetPage = page) => {
     setLoading(true);
     try {
-      const res = await fetchAuditLogs({ action: actionFilter || undefined, q: search || undefined });
+      const res = await fetchAuditLogs({
+        action: actionFilter || undefined,
+        q: search || undefined,
+        page: targetPage,
+        pageSize: 10,
+      });
       setLogs(res.logs);
       setActions(res.actions);
+      if (res.pagination) setPagination(res.pagination);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    void load();
-  }, [actionFilter]);
+    void load(page);
+  }, [actionFilter, page]);
 
   const handleAddNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,6 +139,12 @@ export const AuditLogsTab: React.FC = () => {
                 ))}
               </tbody>
             </table>
+            <PaginationBar
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              total={pagination.total}
+              onPageChange={(next) => setPage(next)}
+            />
           </div>
         )}
       </div>

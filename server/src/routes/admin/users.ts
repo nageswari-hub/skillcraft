@@ -5,7 +5,14 @@ import { logAdminAction } from './audit.js';
 
 const router = Router();
 
-router.get('/', (_req, res) => {
+router.get('/', (req, res) => {
+  const page = Math.max(1, Number(req.query.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Number(req.query.pageSize ?? 20)));
+  const offset = (page - 1) * pageSize;
+
+  const total = (db.prepare('SELECT COUNT(*) as cnt FROM users').get() as { cnt: number }).cnt;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+
   const users = db
     .prepare(
       `SELECT u.id, u.name, u.email, u.role, u.avatar_initials, u.created_at,
@@ -15,10 +22,11 @@ router.get('/', (_req, res) => {
               COALESCE(s.reason, '') as suspension_reason
        FROM users u
        LEFT JOIN admin_user_status s ON s.user_id = u.id
-       ORDER BY u.id ASC`
+       ORDER BY u.id ASC
+       LIMIT ? OFFSET ?`
     )
-    .all();
-  res.json({ users });
+    .all(pageSize, offset);
+  res.json({ users, pagination: { page, pageSize, total, totalPages } });
 });
 
 router.patch('/:id/role-status', (req: AuthRequest, res) => {
@@ -175,6 +183,49 @@ router.get('/:id/timeline', (req, res) => {
 
   events.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   res.json({ user, events });
+});
+
+router.get('/:id/export.json', (req: AuthRequest, res) => {
+  const userId = Number(req.params.id);
+  const profile = db
+    .prepare('SELECT id, name, email, role, avatar_initials, bio, created_at FROM users WHERE id = ?')
+    .get(userId);
+  if (!profile) {
+    res.status(404).json({ error: 'User not found' });
+    return;
+  }
+
+  const enrollments = db.prepare('SELECT * FROM enrollments WHERE student_id = ?').all(userId);
+  const attendance = db.prepare('SELECT * FROM attendance WHERE student_id = ?').all(userId);
+  const submissions = db.prepare('SELECT * FROM submissions WHERE student_id = ?').all(userId);
+  const peerReviews = db.prepare('SELECT * FROM peer_reviews WHERE reviewer_id = ?').all(userId);
+  const certificates = db.prepare('SELECT * FROM certificates WHERE student_id = ?').all(userId);
+  const payouts = db.prepare('SELECT * FROM payouts WHERE instructor_id = ?').all(userId);
+
+  logAdminAction({
+    actorId: req.user!.id,
+    actorName: req.user!.name,
+    actorEmail: req.user!.email,
+    action: 'GDPR_USER_EXPORTED',
+    targetType: 'user',
+    targetId: userId,
+  });
+
+  const payload = {
+    exported_at: new Date().toISOString(),
+    gdpr_subject_id: userId,
+    profile,
+    enrollments,
+    attendance,
+    submissions,
+    peer_reviews: peerReviews,
+    certificates,
+    payouts,
+  };
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="skillcraft-gdpr-user-${userId}.json"`);
+  res.send(JSON.stringify(payload, null, 2));
 });
 
 export default router;

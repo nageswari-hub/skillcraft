@@ -10,6 +10,115 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_tax_profiles (
+      instructor_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      legal_entity_name TEXT NOT NULL,
+      business_type TEXT NOT NULL CHECK(business_type IN ('individual','business')),
+      billing_address TEXT NOT NULL,
+      country TEXT NOT NULL,
+      tax_registration_encrypted BLOB NOT NULL,
+      invoice_email TEXT NOT NULL,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS instructor_payout_methods (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      method TEXT NOT NULL CHECK(method IN ('ach', 'stripe')),
+      provider_reference TEXT NOT NULL,
+      masked_account TEXT NOT NULL,
+      preferred INTEGER NOT NULL DEFAULT 0 CHECK(preferred IN (0, 1)),
+      verification_status TEXT NOT NULL DEFAULT 'unverified'
+        CHECK(verification_status IN ('unverified', 'pending', 'verified', 'failed')),
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(instructor_id, method)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_instructor_preferred_payout
+      ON instructor_payout_methods(instructor_id) WHERE preferred = 1;
+
+    CREATE TABLE IF NOT EXISTS instructor_campaign_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+      campaign_name TEXT NOT NULL,
+      tracking_code TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),
+      clicks INTEGER NOT NULL DEFAULT 0 CHECK(clicks >= 0),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_campaign_owner ON instructor_campaign_links(instructor_id);
+
+    CREATE TABLE IF NOT EXISTS instructor_peer_pairs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      reviewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reviewee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      submission_id INTEGER NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      CHECK(reviewer_id <> reviewee_id),
+      UNIQUE(assignment_id, reviewer_id, reviewee_id),
+      UNIQUE(submission_id, reviewer_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS instructor_announcements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+      instructor_id INTEGER NOT NULL REFERENCES users(id),
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_announcements_cohort
+      ON instructor_announcements(cohort_id, pinned DESC, created_at DESC, id DESC);
+
+    CREATE TABLE IF NOT EXISTS instructor_feedback_macros (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      feedback_text TEXT NOT NULL,
+      category TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_feedback_macros_owner ON instructor_feedback_macros(instructor_id);
+
+    CREATE TABLE IF NOT EXISTS instructor_rubric_scores (
+      submission_id INTEGER NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+      criterion_id INTEGER NOT NULL,
+      criteria TEXT NOT NULL,
+      weight REAL NOT NULL,
+      max_pts REAL NOT NULL,
+      score REAL NOT NULL CHECK(score >= 0 AND score <= max_pts),
+      PRIMARY KEY (submission_id, criterion_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS instructor_rubrics (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      criteria TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      weight REAL NOT NULL CHECK(weight > 0 AND weight <= 100),
+      max_pts REAL NOT NULL CHECK(max_pts > 0)
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_rubrics_assignment ON instructor_rubrics(assignment_id);
+
+    CREATE TABLE IF NOT EXISTS instructor_session_resources (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      resource_type TEXT NOT NULL CHECK(resource_type IN ('recording', 'slides')),
+      url TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_resources_session
+      ON instructor_session_resources(session_id);
+    CREATE TABLE IF NOT EXISTS instructor_attendance_overrides (
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      excused INTEGER NOT NULL CHECK(excused IN (0, 1)),
+      PRIMARY KEY (session_id, student_id)
+    );
+
     CREATE TABLE IF NOT EXISTS instructor_qa_status (
       session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
       question_id INTEGER NOT NULL,

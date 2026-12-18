@@ -1,18 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { Scale } from 'lucide-react';
+import { Download, Scale } from 'lucide-react';
 import { formatUSD } from '../../lib/api';
-import { fetchAdminLedger, LedgerCohortRow, LedgerSummary } from './api';
+import { downloadAdminCsv, fetchAdminLedger, LedgerCohortRow, LedgerSummary, PaginationMeta } from './api';
+import { PaginationBar } from './PaginationBar';
 
 export const ReconciliationLedgerPanel: React.FC = () => {
   const [summary, setSummary] = useState<LedgerSummary | null>(null);
   const [rows, setRows] = useState<LedgerCohortRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, pageSize: 5, total: 0, totalPages: 1 });
 
   useEffect(() => {
-    fetchAdminLedger().then((res) => {
+    fetchAdminLedger(page, 5).then((res) => {
       setSummary(res.summary);
       setRows(res.rows);
+      if (res.pagination) setPagination(res.pagination);
     });
-  }, []);
+  }, [page]);
 
   if (!summary) return null;
 
@@ -39,6 +43,13 @@ export const ReconciliationLedgerPanel: React.FC = () => {
           <span className="text-emerald-700">
             Paid Out: <strong>{formatUSD(summary.paid_out_cents)}</strong>
           </span>
+          <button
+            type="button"
+            onClick={() => void downloadAdminCsv('ledger')}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 font-semibold text-slate-700 cursor-pointer"
+          >
+            <Download className="h-3 w-3" /> Export Ledger CSV
+          </button>
         </div>
       </div>
 
@@ -75,6 +86,12 @@ export const ReconciliationLedgerPanel: React.FC = () => {
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        onPageChange={(next) => setPage(next)}
+      />
     </div>
   );
 };

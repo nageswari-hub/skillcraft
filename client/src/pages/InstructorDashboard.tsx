@@ -1,3 +1,16 @@
+import { TaxProfileCard } from '../features/instructor/payouts/TaxProfileCard';
+import { StatementButton } from '../features/instructor/payouts/StatementButton';
+import { PayoutMethodSettings } from '../features/instructor/payouts/PayoutMethodSettings';
+import { RevenueBreakdown } from '../features/instructor/payouts/RevenueBreakdown';
+import { PromotionalLinks } from '../features/instructor/payouts/PromotionalLinks';
+import { PeerReviewMatcher } from '../features/instructor/grading/PeerReviewMatcher';
+import { RubricGradingDrawer } from '../features/instructor/grading/RubricGradingDrawer';
+import { DuplicateCheck } from '../features/instructor/grading/DuplicateCheck';
+import { Announcements } from '../features/instructor/cohorts/Announcements';
+import { AssignmentRubric, RubricFields, rubricError } from '../features/instructor/grading/RubricBuilder';
+import { saveRubric, type RubricCriterion } from '../features/instructor/api';
+import { SessionResources } from '../features/instructor/workshops/SessionResources';
+import { AtRiskStudents } from '../features/instructor/cohorts/AtRiskStudents';
 import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
 import { LivePolls } from '../features/instructor/workshops/LivePolls';
 import React, { useEffect, useState } from 'react';
@@ -5,7 +18,7 @@ import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
 import { BatchGenerator } from '../features/instructor/cohorts/BatchGenerator';
 import { DripTimeline } from '../features/instructor/cohorts/DripTimeline';
 import { SyllabusEditor } from '../features/instructor/courses/SyllabusEditor';
-import { rotateCheckinCode, cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
+import { downloadAttendance, rotateCheckinCode, cloneCourse, updateDraft, fetchInstructorHealth, updateModuleSchedule } from '../features/instructor/api';
 import {
   Layers,
   Plus,
@@ -92,6 +105,7 @@ interface Assignment {
     id: number;
     student_name: string;
     submission_url: string;
+    submitted_at: string;
     notes: string;
     instructor_score: number | null;
     instructor_feedback: string;
@@ -174,6 +188,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     description: '',
     due_date: '2026-12-28',
   });
+  const [payoutMethod, setPayoutMethod] = useState('');
   const [payoutAmount, setPayoutAmount] = useState('');
   const [payoutNote, setPayoutNote] = useState('Monthly Cohort Settlement');
 
@@ -391,19 +406,60 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
+  const [rosterBusy, setRosterBusy] = useState(false);
+  const [rosterNotice, setRosterNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const rosterPath = (id: number) => user?.role === 'instructor'
+    ? `/api/instructor/sessions/${id}/roster` : `/api/sessions/${id}/roster`;
+
   const openRoster = async (s: Session) => {
-    const res = await apiFetch<{ roster: RosterStudent[] }>(`/api/sessions/${s.id}/roster`);
-    setActiveRoster({ sessionId: s.id, title: s.title, rows: res.roster });
+    setRosterBusy(true);
+    setRosterNotice(null);
+    try {
+      const res = await apiFetch<{ roster: RosterStudent[] }>(rosterPath(s.id));
+      setActiveRoster({ sessionId: s.id, title: s.title, rows: res.roster });
+    } catch (err) {
+      setBanner({ type: 'err', text: (err as Error).message });
+    } finally {
+      setRosterBusy(false);
+    }
   };
 
-  const toggleManualAttendance = async (sessionId: number, studentId: number, present: boolean) => {
-    await apiFetch(`/api/sessions/${sessionId}/attendance`, {
-      method: 'POST',
-      body: JSON.stringify({ student_id: studentId, present }),
-    });
-    const res = await apiFetch<{ roster: RosterStudent[] }>(`/api/sessions/${sessionId}/roster`);
-    setActiveRoster((prev) => (prev ? { ...prev, rows: res.roster } : null));
-    await loadAll();
+  const rosterAction = async (action: 'export' | 'manual' | 'excused', row?: RosterStudent) => {
+    if (!activeRoster || rosterBusy) return;
+    const { sessionId } = activeRoster;
+    setRosterBusy(true);
+    setRosterNotice(null);
+    try {
+      if (action === 'export') {
+        await downloadAttendance(sessionId);
+        setRosterNotice({ error: false, text: 'CSV download started.' });
+        return;
+      }
+      if (!row) return;
+      let result: { roster: RosterStudent[] };
+      if (action === 'excused') {
+        result = await apiFetch(`/api/instructor/sessions/${sessionId}/excused`, {
+          method: 'PATCH',
+          body: JSON.stringify({ studentId: row.student_id, excused: row.attendance_status !== 'excused' }),
+        });
+      } else {
+        await apiFetch(`/api/sessions/${sessionId}/attendance`, {
+          method: 'POST',
+          body: JSON.stringify({ student_id: row.student_id, present: row.attendance_status !== 'present' }),
+        });
+        result = await apiFetch(rosterPath(sessionId));
+      }
+      setActiveRoster({ ...activeRoster, rows: result.roster });
+      setSessions(current => current.map(s => s.id === sessionId ? {
+        ...s, attended_count: result.roster.filter(r => r.attendance_status === 'present').length,
+        enrolled_count: result.roster.length,
+      } : s));
+      setRosterNotice({ error: false, text: `Attendance updated for ${row.name}.` });
+    } catch (err) {
+      setRosterNotice({ error: true, text: (err as Error).message });
+    } finally {
+      setRosterBusy(false);
+    }
   };
 
   const handleGradeSubmission = async (submissionId: number) => {
@@ -421,24 +477,41 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
+  const [criteria, setCriteria] = useState<RubricCriterion[]>([]);
+  const [pendingAssignment, setPendingAssignment] = useState<number>();
+  const [creating, setCreating] = useState(false);
+
   const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creating || (criteria.length && rubricError(criteria))) return;
+    setCreating(true);
+    let id = pendingAssignment;
     try {
-      await apiFetch('/api/assignments', { method: 'POST', body: JSON.stringify(newAssignment) });
-      setBanner({ type: 'ok', text: `Created assignment "${newAssignment.title}"` });
+      if (!id) {
+        const created = await apiFetch<{ id: number }>('/api/assignments', { method: 'POST', body: JSON.stringify(newAssignment) });
+        id = created.id;
+      }
+      if (criteria.length) await saveRubric(id, criteria);
+      setBanner({ type: 'ok', text: `Created assignment "${newAssignment.title}"${criteria.length ? ' and saved rubric' : ''}.` });
+      setPendingAssignment(undefined);
+      setCriteria([]);
       setNewAssignment({ ...newAssignment, title: '', description: '' });
       await loadAll();
     } catch (err) {
+      if (id) setPendingAssignment(id);
       setBanner({ type: 'err', text: (err as Error).message });
+    } finally {
+      setCreating(false);
     }
   };
 
   const handleRequestPayout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!payoutMethod) return;
     try {
       await apiFetch('/api/payouts/request', {
         method: 'POST',
-        body: JSON.stringify({ amount_dollars: Number(payoutAmount), reference_note: payoutNote }),
+        body: JSON.stringify({ amount_dollars: Number(payoutAmount), reference_note: payoutNote, method: payoutMethod }),
       });
       setBanner({ type: 'ok', text: 'Payout request submitted to Platform Admin!' });
       setPayoutAmount('');
@@ -504,6 +577,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {/* TAB 1: Course & Drip Builder */}
       {tab === 'builder' && (
         <div className="space-y-6">
+          {user?.role === 'instructor' && <AtRiskStudents courses={courses} />}
           <form onSubmit={handleCreateCourse} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Plus className="h-4 w-4 text-indigo-600" />
@@ -720,6 +794,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     + Add Cohort
                   </button>
                 </div>
+                {user?.role === 'instructor' && <Announcements cohorts={course.cohorts} />}
                 {user?.role === 'instructor' && <WaitlistPanel cohorts={course.cohorts} onAdmitted={loadAll} />}
                 {user?.role === 'instructor' && <DripTimeline cohorts={course.cohorts} modules={course.modules} />}
               </div>
@@ -950,6 +1025,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                       Attendance: {s.attended_count}/{s.enrolled_count}
                     </span>
                   </div>
+                  {user?.role === 'instructor' && <SessionResources sessionId={s.id} />}
                   {user?.role === 'instructor' && s.status === 'live' && (
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
                       <button type="button" disabled={!!codeAction} onClick={() => handleCode(s, 'rotate')}
@@ -997,7 +1073,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     <QrCode className="h-3.5 w-3.5" /> Show Check-In QR
                   </button>
                   <button
-                    onClick={() => openRoster(s)}
+                    disabled={rosterBusy} onClick={() => openRoster(s)}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
                   >
                     <Users className="h-3.5 w-3.5" /> Roster ({s.attended_count}/{s.enrolled_count})
@@ -1017,7 +1093,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           <form onSubmit={handleCreateAssignment} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
             <h2 className="text-base font-bold text-slate-900">Create Assignment</h2>
             <div className="grid sm:grid-cols-4 gap-3">
-              <select
+              <select disabled={creating || !!pendingAssignment}
                 value={newAssignment.cohort_id}
                 onChange={(e) => setNewAssignment({ ...newAssignment, cohort_id: Number(e.target.value) })}
                 className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
@@ -1028,33 +1104,39 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   </option>
                 ))}
               </select>
-              <input
+              <input disabled={creating || !!pendingAssignment}
                 required
                 placeholder="Assignment Title"
                 value={newAssignment.title}
                 onChange={(e) => setNewAssignment({ ...newAssignment, title: e.target.value })}
                 className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
-              <input
+              <input disabled={creating || !!pendingAssignment}
                 type="date"
                 value={newAssignment.due_date}
                 onChange={(e) => setNewAssignment({ ...newAssignment, due_date: e.target.value })}
                 className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
               <button
-                type="submit"
+                type="submit" disabled={creating || (!!criteria.length && !!rubricError(criteria))}
                 className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer"
               >
-                Add Assignment
+                {creating ? 'Saving...' : pendingAssignment ? (criteria.length ? 'Retry Save Rubric' : 'Finish') : criteria.length ? 'Add Assignment & Save Rubric' : 'Add Assignment'}
               </button>
             </div>
             <input
               required
-              placeholder="Assignment prompt / rubric instructions..."
+              disabled={creating || !!pendingAssignment} placeholder="Assignment prompt / rubric instructions..."
               value={newAssignment.description}
               onChange={(e) => setNewAssignment({ ...newAssignment, description: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
+            {user?.role === 'instructor' && (
+              <fieldset disabled={creating} className="space-y-2">
+                {pendingAssignment && <p role="alert" className="text-sm text-amber-800">Assignment created. Retry saving the rubric or remove all criteria to finish without it.</p>}
+                <RubricFields rows={criteria} onChange={setCriteria} />
+              </fieldset>
+            )}
           </form>
 
           {assignments.map((a) => (
@@ -1066,12 +1148,13 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 <h3 className="text-lg font-bold text-slate-900">{a.title}</h3>
               </div>
 
-              {a.submissions.length === 0 ? (
-                <div className="text-sm text-slate-500">No student submissions yet.</div>
-              ) : (
-                <div className="space-y-3">
-                  {a.submissions.map((sub) => (
-                    <div key={sub.id} className="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/50">
+              {user?.role === 'instructor' && <AssignmentRubric assignmentId={a.id} />}
+              {user?.role === 'instructor' && <PeerReviewMatcher assignmentId={a.id} />}
+              <div className="space-y-3">
+                <DuplicateCheck assignmentId={a.id} submissions={a.submissions} enabled={user?.role === 'instructor'}>
+                  {(sub, flagged) => (
+                    <div key={sub.id} className={`rounded-xl border p-4 space-y-3 ${flagged ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50/50'}`}>
+                      {flagged && <span className="inline-block rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">Matching URL &middot; Review suggested</span>}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <span className="font-bold text-sm text-slate-900">{sub.student_name}</span>
@@ -1084,6 +1167,17 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                             {sub.submission_url} <ExternalLink className="h-3 w-3" />
                           </a>
                         </div>
+                        {user?.role === 'instructor' && sub.status === 'submitted' && (
+                          <RubricGradingDrawer assignmentId={a.id} title={a.title} submission={sub} onSaved={score => {
+                            setGradeForm(current => {
+                              const next = { ...current };
+                              delete next[sub.id];
+                              return next;
+                            });
+                            setBanner({ type: 'ok', text: `Saved ${score}/100 for ${sub.student_name}.` });
+                            void loadAll();
+                          }} />
+                        )}
                         <span
                           className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                             sub.status === 'reviewed'
@@ -1140,9 +1234,9 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                         </button>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
+                  )}
+                </DuplicateCheck>
+              </div>
             </div>
           ))}
         </div>
@@ -1186,6 +1280,11 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
             </div>
           )}
 
+          {user.role === 'instructor' && <PayoutMethodSettings key={user.id} onPreferred={setPayoutMethod} />}
+          {user.role === 'instructor' && <TaxProfileCard key={user.id} />}
+          {user.role === 'instructor' && <RevenueBreakdown courses={courses} />}
+          {user.role === 'instructor' && <PromotionalLinks />}
+
           {user.role === 'instructor' && (
             <form onSubmit={handleRequestPayout} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <h3 className="text-base font-bold text-slate-900">Request Revenue Payout</h3>
@@ -1207,7 +1306,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-sm"
                 />
                 <button
-                  type="submit"
+                  disabled={!payoutMethod} type="submit"
                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer"
                 >
                   Request Payout
@@ -1227,6 +1326,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     <th className="px-6 py-3">Note</th>
                     <th className="px-6 py-3">Amount</th>
                     <th className="px-6 py-3">Status</th>
+                    {user.role === 'instructor' && <th className="px-6 py-3">Statement</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1249,6 +1349,9 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                           {p.status}
                         </span>
                       </td>
+                      {user.role === 'instructor' && (
+                        <td className="px-6 py-3"><StatementButton payoutId={p.id} /></td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -1281,29 +1384,51 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {/* Roster Modal */}
       {activeRoster && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4">
-            <div className="flex justify-between items-center">
-              <h3 className="font-bold text-lg text-slate-900">Attendance Roster · {activeRoster.title}</h3>
-              <button onClick={() => setActiveRoster(null)} className="text-xs text-slate-500 underline cursor-pointer">
-                Close
-              </button>
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center gap-3">
+              <h3 className="font-bold text-lg text-slate-900">Attendance Roster &middot; {activeRoster.title}</h3>
+              <button disabled={rosterBusy} onClick={() => setActiveRoster(null)} className="text-xs text-slate-500 underline">Close</button>
             </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              {(['present', 'absent', 'excused'] as const).map(status => (
+                <span key={status} className="capitalize text-slate-600">
+                  {status} {activeRoster.rows.filter(r => (r.attendance_status ?? 'absent') === status).length}
+                </span>
+              ))}
+              {user?.role === 'instructor' && (
+                <button disabled={rosterBusy} onClick={() => rosterAction('export')}
+                  className="ml-auto rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50">Export CSV</button>
+              )}
+            </div>
+            {rosterBusy && <p role="status" className="text-xs text-slate-500">Working...</p>}
+            {rosterNotice && <p role="status" className={`text-xs ${rosterNotice.error ? 'text-rose-700' : 'text-emerald-700'}`}>
+              {rosterNotice.text}
+            </p>}
             <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-              {activeRoster.rows.map((r) => {
-                const isPresent = r.attendance_status === 'present';
+              {!activeRoster.rows.length && <p className="text-sm text-slate-500">No enrolled students.</p>}
+              {activeRoster.rows.map(r => {
+                const present = r.attendance_status === 'present';
+                const excused = r.attendance_status === 'excused';
                 return (
-                  <div key={r.student_id} className="py-2.5 flex items-center justify-between">
-                    <div>
+                  <div key={r.student_id} className="py-3 flex flex-wrap items-center gap-3 text-xs">
+                    <div className="mr-auto">
                       <div className="text-sm font-semibold">{r.name}</div>
-                      <div className="text-xs text-slate-500">{r.email}</div>
+                      <div className="text-slate-500">{r.email}</div>
                     </div>
-                    <button
-                      onClick={() => toggleManualAttendance(activeRoster.sessionId, r.student_id, !isPresent)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                        isPresent ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                      }`}
-                    >
-                      {isPresent ? `Present (${r.method})` : 'Mark Present'}
+                    <span className={`rounded-full px-2 py-1 font-semibold ${present ? 'bg-emerald-100 text-emerald-800' :
+                      excused ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}`}>
+                      {present ? `Present (${r.method})` : excused ? 'Excused' : 'Absent'}
+                    </span>
+                    {!present && user?.role === 'instructor' && (
+                      <label className="flex items-center gap-1.5">
+                        <input type="checkbox" checked={excused} disabled={rosterBusy} aria-label={`Excused for ${r.name}`}
+                          onChange={() => rosterAction('excused', r)} className="accent-indigo-600" />
+                        Excused
+                      </label>
+                    )}
+                    <button disabled={rosterBusy} onClick={() => rosterAction('manual', r)}
+                      className="rounded-lg border border-slate-200 px-3 py-1 font-semibold hover:bg-slate-50">
+                      {present ? 'Remove check-in' : 'Mark Present'}
                     </button>
                   </div>
                 );

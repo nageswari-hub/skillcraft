@@ -32,9 +32,11 @@ export function logAdminAction(input: AuditLogInput): void {
 router.get('/', (req, res) => {
   const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50)));
+  const page = Math.max(1, Number(req.query.page ?? 1));
+  const pageSize = Math.min(200, Math.max(1, Number(req.query.pageSize ?? req.query.limit ?? 15)));
+  const offset = (page - 1) * pageSize;
 
-  let sql = 'SELECT * FROM admin_audit_logs';
+  let whereSql = '';
   const conds: string[] = [];
   const params: Array<string | number> = [];
 
@@ -48,17 +50,19 @@ router.get('/', (req, res) => {
     params.push(like, like, like, like);
   }
   if (conds.length > 0) {
-    sql += ' WHERE ' + conds.join(' AND ');
+    whereSql = ' WHERE ' + conds.join(' AND ');
   }
-  sql += ' ORDER BY id DESC LIMIT ?';
-  params.push(limit);
 
-  const logs = db.prepare(sql).all(...params);
+  const total = (db.prepare(`SELECT COUNT(*) as cnt FROM admin_audit_logs${whereSql}`).get(...params) as { cnt: number }).cnt;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const logs = db
+    .prepare(`SELECT * FROM admin_audit_logs${whereSql} ORDER BY id DESC LIMIT ? OFFSET ?`)
+    .all(...params, pageSize, offset);
   const actions = db
     .prepare('SELECT DISTINCT action FROM admin_audit_logs ORDER BY action ASC')
     .all() as Array<{ action: string }>;
 
-  res.json({ logs, actions: actions.map((a) => a.action) });
+  res.json({ logs, actions: actions.map((a) => a.action), pagination: { page, pageSize, total, totalPages } });
 });
 
 router.post('/', (req: AuthRequest, res) => {

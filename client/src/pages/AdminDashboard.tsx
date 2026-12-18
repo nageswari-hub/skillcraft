@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History, RotateCcw } from 'lucide-react';
+import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History, RotateCcw, Flag, Settings } from 'lucide-react';
 import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
 import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
+import { GuardrailsPanel } from '../features/admin/GuardrailsPanel';
+import { GradingSlaPanel } from '../features/admin/GradingSlaPanel';
+import { AdminOmnisearch } from '../features/admin/AdminOmnisearch';
 import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
 import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
 import { PromoScopeManager } from '../features/admin/PromoScopeManager';
@@ -16,6 +19,8 @@ import { PayoutRequestsTable } from '../features/admin/PayoutRequestsTable';
 import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedgerPanel';
 import { CertBrandingPanel } from '../features/admin/CertBrandingPanel';
 import { CertRegistryPanel } from '../features/admin/CertRegistryPanel';
+import { ModerationTab } from '../features/admin/ModerationTab';
+import { SystemOpsTab } from '../features/admin/SystemOpsTab';
 
 interface PromoCode {
   id: number;
@@ -89,7 +94,7 @@ interface Props {
 }
 
 export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
-  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit' | 'refunds'>('payouts');
+  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit' | 'refunds' | 'moderation' | 'system'>('payouts');
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [instructorSummaries, setInstructorSummaries] = useState<InstructorSummary[]>([]);
@@ -204,6 +209,8 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         <AdminHealthBadge />
       </div>
 
+      <AdminOmnisearch onNavigateTab={setTab} />
+
       {banner && (
         <div
           className={`px-4 py-3 rounded-xl text-sm font-medium flex items-center justify-between ${
@@ -256,6 +263,8 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           { id: 'certs', label: 'Certificate Registry', icon: Award },
           { id: 'users', label: 'Users & Roles', icon: Users },
           { id: 'refunds', label: 'Refunds & Clawbacks', icon: RotateCcw },
+          { id: 'moderation', label: 'Moderation', icon: Flag },
+          { id: 'system', label: 'System & Ops', icon: Settings },
           { id: 'audit', label: 'Audit Trail', icon: History },
         ].map((t) => {
           const Icon = t.icon;
@@ -426,6 +435,8 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {tab === 'cohorts' && (
         <div className="space-y-4">
           <CourseApprovalsPanel />
+          <GuardrailsPanel />
+          <GradingSlaPanel />
           {courses.map((crs) => (
             <div key={crs.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <div className="font-bold text-slate-900">
@@ -476,6 +487,8 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {/* TAB 6: Immutable Audit Trail */}
       {tab === 'audit' && <AuditLogsTab />}
       {tab === 'refunds' && <RefundsTab />}
+      {tab === 'moderation' && <ModerationTab />}
+      {tab === 'system' && <SystemOpsTab />}
       <PromoRedemptionsDrawer promoId={redemptionPromoId} onClose={() => setRedemptionPromoId(null)} />
     </div>
   );

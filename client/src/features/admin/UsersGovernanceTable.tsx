@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Clock } from 'lucide-react';
-import { fetchManagedUsers, ManagedUser, updateUserRoleStatus } from './api';
+import { Clock, Download } from 'lucide-react';
+import { downloadAdminCsv, downloadUserGdprJson, fetchManagedUsers, ManagedUser, PaginationMeta, updateUserRoleStatus } from './api';
 import { UserTimelineDrawer } from './UserTimelineDrawer';
+import { ConfirmActionDialog } from './ConfirmActionDialog';
+import { PaginationBar } from './PaginationBar';
 
 interface Props {
   currentUserId: number;
@@ -12,15 +14,19 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
   const [reasons, setReasons] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [timelineUserId, setTimelineUserId] = useState<number | null>(null);
+  const [confirmSuspendUser, setConfirmSuspendUser] = useState<ManagedUser | null>(null);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<PaginationMeta>({ page: 1, pageSize: 10, total: 0, totalPages: 1 });
 
-  const load = async () => {
-    const res = await fetchManagedUsers();
+  const load = async (targetPage = page) => {
+    const res = await fetchManagedUsers(targetPage, 10);
     setUsers(res.users);
+    if (res.pagination) setPagination(res.pagination);
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    void load(page);
+  }, [page]);
 
   const handleRoleChange = async (userId: number, role: ManagedUser['role']) => {
     setError(null);
@@ -45,8 +51,29 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
     }
   };
 
+  const handleExportGdpr = async (userId: number) => {
+    const json = await downloadUserGdprJson(userId);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `skillcraft-gdpr-user-${userId}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div className="px-6 py-3 border-b border-slate-200 flex items-center justify-between">
+        <span className="font-bold text-sm text-slate-900">Users & Roles Directory ({users.length})</span>
+        <button
+          type="button"
+          onClick={() => void downloadAdminCsv('users')}
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+        >
+          <Download className="h-3.5 w-3.5" /> Export Users CSV
+        </button>
+      </div>
       {error && (
         <div className="px-6 py-2.5 bg-rose-50 text-rose-700 text-xs font-semibold border-b border-rose-200">
           {error}
@@ -103,6 +130,13 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
                     />
                     <button
                       type="button"
+                      onClick={() => void handleExportGdpr(u.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-semibold cursor-pointer"
+                    >
+                      <Download className="h-3 w-3" /> GDPR
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setTimelineUserId(u.id)}
                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
                     >
@@ -111,7 +145,10 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
                     <button
                       type="button"
                       disabled={u.id === currentUserId}
-                      onClick={() => void handleToggleSuspend(u)}
+                      onClick={() => {
+                        if (u.suspended) void handleToggleSuspend(u);
+                        else setConfirmSuspendUser(u);
+                      }}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                         u.suspended ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
                       }`}
@@ -125,7 +162,25 @@ export const UsersGovernanceTable: React.FC<Props> = ({ currentUserId }) => {
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        total={pagination.total}
+        onPageChange={(next) => setPage(next)}
+      />
       <UserTimelineDrawer userId={timelineUserId} onClose={() => setTimelineUserId(null)} />
+      <ConfirmActionDialog
+        open={Boolean(confirmSuspendUser)}
+        title={`Suspend ${confirmSuspendUser?.name ?? 'User'}?`}
+        description="Suspending revokes governance trust access until restored by a Platform Admin."
+        confirmLabel="Confirm Suspension"
+        onCancel={() => setConfirmSuspendUser(null)}
+        onConfirm={() => {
+          const target = confirmSuspendUser;
+          setConfirmSuspendUser(null);
+          if (target) void handleToggleSuspend(target);
+        }}
+      />
     </div>
   );
 };
