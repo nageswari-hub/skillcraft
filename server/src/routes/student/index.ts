@@ -14,6 +14,7 @@ import peerQueueRoutes from './peerQueue.js';
 import reviewVotesRoutes from './reviewVotes.js';
 import waitlistRoutes from './waitlist.js';
 import transfersRoutes from './transfers.js';
+import referralsRoutes from './referrals.js';
 
 const router = Router();
 
@@ -43,5 +44,6 @@ router.use('/peer-queue', peerQueueRoutes);
 router.use('/review-votes', reviewVotesRoutes);
 router.use('/waitlist', waitlistRoutes);
 router.use('/transfers', transfersRoutes);
+router.use('/referrals', referralsRoutes);
 
 export default router;

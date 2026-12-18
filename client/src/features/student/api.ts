@@ -120,6 +120,22 @@ export function requestStudentTransfer(
   );
 }
 
+export interface StudentReferralWallet {
+  referral_code: string;
+  saved_promo_codes: string[];
+}
+
+export function fetchStudentReferralWallet(): Promise<StudentReferralWallet> {
+  return apiFetch<StudentReferralWallet>('/api/student/referrals');
+}
+
+export function saveStudentPromoWallet(codes: string[]): Promise<StudentReferralWallet> {
+  return apiFetch<StudentReferralWallet>('/api/student/referrals/wallet', {
+    method: 'PUT',
+    body: JSON.stringify({ codes }),
+  });
+}
+
 export interface StudentSessionBookmark {
   id: number;
   session_id: number;

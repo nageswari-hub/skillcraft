@@ -32,6 +32,7 @@ import {
   fetchStudentPeerQueue,
   fetchStudentReviewVotes,
   fetchStudentSubmissionLinks,
+  fetchStudentReferralWallet,
   fetchStudentTransferRequests,
   fetchStudentWaitlist,
   fetchStudentRsvps,
@@ -41,12 +42,14 @@ import {
   requestStudentTransfer,
   replaceStudentSubmissionLinks,
   saveStudentAssignmentDraft,
+  saveStudentPromoWallet,
   toggleStudentReviewVote,
   updateStudentRsvp,
 } from '../features/student/api';
 import type {
   StudentAssignmentDraft,
   StudentPeerQueueItem,
+  StudentReferralWallet,
   StudentReviewVote,
   StudentSubmissionLink,
   StudentTransferRequest,
@@ -208,6 +211,11 @@ interface Props {
   onSwitchRole: (role: 'student' | 'instructor' | 'admin') => Promise<void>;
 }
 
+const AVAILABLE_PROMOS = [
+  { code: 'EARLY25', label: '25% off' },
+  { code: 'CRAFT50', label: '$50 off' },
+];
+
 export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [tab, setTab] = useState<'cohorts' | 'sessions' | 'assignments' | 'certificates' | 'notes' | 'catalog'>('cohorts');
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
@@ -226,6 +234,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [waitlistSaving, setWaitlistSaving] = useState<number | null>(null);
   const [transferRequests, setTransferRequests] = useState<Record<number, StudentTransferRequest>>({});
   const [transferSaving, setTransferSaving] = useState<number | null>(null);
+  const [referralWallet, setReferralWallet] = useState<StudentReferralWallet | null>(null);
+  const [promoWalletSaving, setPromoWalletSaving] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -262,7 +272,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes, voteRes, waitlistRes, transferRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes, voteRes, waitlistRes, transferRes, referralRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
@@ -275,6 +285,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         fetchStudentReviewVotes(),
         fetchStudentWaitlist(),
         fetchStudentTransferRequests(),
+        fetchStudentReferralWallet(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
@@ -293,6 +304,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         }
       }
       setTransferRequests(latestTransferRequests);
+      setReferralWallet(referralRes);
       setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
       const linksByAssignment: Record<number, StudentSubmissionLink[]> = {};
       for (const link of linkRes.links) {
@@ -580,8 +592,13 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
     }
   };
 
-  const handleValidatePromo = async () => {
+  const handleValidatePromo = async (promoToApply?: string) => {
     if (!checkoutCohort) return;
+    const code = (promoToApply ?? promoCode).trim().toUpperCase();
+    if (!code) {
+      setBanner({ type: 'err', text: 'Enter or choose a promo code first' });
+      return;
+    }
     try {
       const res = await apiFetch<{
         valid: boolean;
@@ -590,13 +607,45 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         final_cents: number;
       }>('/api/promos/validate', {
         method: 'POST',
-        body: JSON.stringify({ code: promoCode, price_cents: checkoutCohort.priceCents }),
+        body: JSON.stringify({ code, price_cents: checkoutCohort.priceCents }),
       });
+      setPromoCode(res.code);
       setPromoPreview(res);
       setBanner({ type: 'ok', text: `Promo ${res.code} applied!` });
     } catch (e) {
       setPromoPreview(null);
       setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handlePromoWalletToggle = async (code: string) => {
+    if (!referralWallet) return;
+    setPromoWalletSaving(code);
+    try {
+      const saved = referralWallet.saved_promo_codes.includes(code);
+      const codes = saved
+        ? referralWallet.saved_promo_codes.filter((item) => item !== code)
+        : [...referralWallet.saved_promo_codes, code];
+      const wallet = await saveStudentPromoWallet(codes);
+      setReferralWallet(wallet);
+      setBanner({ type: 'ok', text: saved ? `${code} removed from your promo wallet.` : `${code} saved to your promo wallet.` });
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setPromoWalletSaving(null);
+    }
+  };
+
+  const handleCopyReferralCode = async () => {
+    if (!referralWallet) return;
+    try {
+      await navigator.clipboard.writeText(referralWallet.referral_code);
+      setBanner({ type: 'ok', text: 'Referral code copied.' });
+    } catch {
+      setBanner({
+        type: 'err',
+        text: `Could not copy automatically. Select and copy ${referralWallet.referral_code}.`,
+      });
     }
   };
 
@@ -1519,6 +1568,58 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           {/* TAB 6: Catalog & Promo Checkout */}
           {tab === 'catalog' && (
             <div className="space-y-6">
+              <div className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                      Share your referral code
+                    </div>
+                    <p className="mt-1 text-sm text-slate-600">Invite a friend to SkillCraft with your personal code.</p>
+                    <code className="mt-2 inline-block rounded-lg bg-slate-100 px-3 py-1.5 font-mono text-sm font-bold text-slate-900">
+                      {referralWallet?.referral_code || 'Generating your code...'}
+                    </code>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!referralWallet}
+                    onClick={() => void handleCopyReferralCode()}
+                    className="rounded-xl border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+                  >
+                    Copy referral code
+                  </button>
+                </div>
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Saved promo wallet
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {AVAILABLE_PROMOS.map((promo) => {
+                      const saved = referralWallet?.saved_promo_codes.includes(promo.code) ?? false;
+                      return (
+                        <button
+                          key={promo.code}
+                          type="button"
+                          aria-pressed={saved}
+                          disabled={!referralWallet || promoWalletSaving === promo.code}
+                          onClick={() => void handlePromoWalletToggle(promo.code)}
+                          className={`rounded-xl border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${
+                            saved
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-indigo-50'
+                          }`}
+                        >
+                          {promoWalletSaving === promo.code
+                            ? 'Saving...'
+                            : `${saved ? 'Remove' : 'Save'} ${promo.code} · ${promo.label}`}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {referralWallet?.saved_promo_codes.length === 0 && (
+                    <p className="mt-2 text-xs text-slate-500">Save a promo here to apply it with one click at checkout.</p>
+                  )}
+                </div>
+              </div>
               <div className="rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-100">
@@ -1652,12 +1753,27 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                   className="flex-1 px-3 py-2 rounded-xl border border-slate-300 font-mono text-sm uppercase"
                 />
                 <button
-                  onClick={handleValidatePromo}
+                  onClick={() => void handleValidatePromo()}
                   className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer"
                 >
                   Apply
                 </button>
               </div>
+              {(referralWallet?.saved_promo_codes.length ?? 0) > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-xs text-slate-500">Apply a saved promo:</span>
+                  {referralWallet?.saved_promo_codes.map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => void handleValidatePromo(code)}
+                      className="rounded-lg bg-emerald-50 px-3 py-1.5 font-mono text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      Apply {code}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {promoPreview && (
