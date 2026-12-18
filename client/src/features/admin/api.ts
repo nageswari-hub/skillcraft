@@ -631,3 +631,24 @@ export function fetchGradingSla(thresholdHours = 72): Promise<{
 }> {
   return apiFetch(`/api/admin/sla/grading?thresholdHours=${thresholdHours}`);
 }
+
+export interface AdminEmailLog {
+  id: number;
+  recipient_email: string;
+  subject: string;
+  template_key: string;
+  body_html: string;
+  status: string;
+  sent_at: string;
+}
+
+export function fetchEmailLogs(): Promise<{ emails: AdminEmailLog[]; templates: string[] }> {
+  return apiFetch('/api/admin/emails');
+}
+
+export function sendTestEmail(recipient_email: string, template_key: string): Promise<{ id: number }> {
+  return apiFetch('/api/admin/emails/test', {
+    method: 'POST',
+    body: JSON.stringify({ recipient_email, template_key }),
+  });
+}

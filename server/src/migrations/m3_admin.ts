@@ -313,4 +313,48 @@ export function runAdminMigrations(db: DatabaseSync): void {
     INSERT OR IGNORE INTO admin_guardrails (id, min_price_cents, max_price_cents, min_capacity, max_capacity, max_discount_percent, updated_by)
     VALUES (1, 4900, 250000, 10, 100, 50, 'Sophia Chen');
   `);
+
+  // PR #26: Transactional Email Log & Previewer
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_email_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient_email TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      template_key TEXT NOT NULL,
+      body_html TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'sent',
+      sent_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  const emCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_email_logs').get() as { cnt: number }).cnt;
+  if (emCnt === 0) {
+    const insEm = db.prepare(
+      'INSERT INTO admin_email_logs (recipient_email, subject, template_key, body_html, status, sent_at) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insEm.run(
+      'student@skillcraft.io',
+      'Welcome to Cohort #4 · AI Agents & Production RAG',
+      'enrollment_receipt',
+      '<h2>Enrollment Confirmed</h2><p>Hi Aarav, your seat in Cohort #4 is confirmed. Net paid: $314.30 (ALUMNI30 applied).</p>',
+      'sent',
+      '2026-11-28 11:10:05'
+    );
+    insEm.run(
+      'student@skillcraft.io',
+      'Your SkillCraft Certificate SC-2026-8841 is Ready',
+      'certificate_issued',
+      '<h2>Congratulations!</h2><p>Your verifiable QR + PDF certificate SC-2026-8841 (95/100) has been issued.</p>',
+      'sent',
+      '2026-11-03 10:01:00'
+    );
+    insEm.run(
+      'instructor@skillcraft.io',
+      'Payout Settled: $850.00 via Stripe Connect',
+      'payout_settled',
+      '<h2>Payout Completed</h2><p>Batch #1 settlement of $850.00 has been transferred to your connected account.</p>',
+      'sent',
+      '2026-11-06 14:31:00'
+    );
+  }
 }
