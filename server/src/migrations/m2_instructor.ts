@@ -10,6 +10,21 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_payout_methods (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      method TEXT NOT NULL CHECK(method IN ('ach', 'stripe')),
+      provider_reference TEXT NOT NULL,
+      masked_account TEXT NOT NULL,
+      preferred INTEGER NOT NULL DEFAULT 0 CHECK(preferred IN (0, 1)),
+      verification_status TEXT NOT NULL DEFAULT 'unverified'
+        CHECK(verification_status IN ('unverified', 'pending', 'verified', 'failed')),
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(instructor_id, method)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_instructor_preferred_payout
+      ON instructor_payout_methods(instructor_id) WHERE preferred = 1;
+
     CREATE TABLE IF NOT EXISTS instructor_campaign_links (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

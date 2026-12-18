@@ -412,3 +412,29 @@ export function fetchRevenueBreakdown(filters: RevenueFilters, signal: AbortSign
   }
   return apiFetch<RevenueBreakdownData>(`/api/instructor/revenue/breakdown?${query}`, { signal });
 }
+
+export type PayoutMethod = 'ach' | 'stripe';
+export interface PayoutSetting {
+  method: PayoutMethod;
+  maskedAccount: string;
+  preferred: boolean;
+  verificationStatus: 'unverified' | 'pending' | 'verified' | 'failed';
+  updatedAt: string;
+}
+
+type MethodChange =
+  | { method: 'ach'; providerReference: string; last4: string }
+  | { method: 'stripe'; providerReference: string }
+  | { method: PayoutMethod; preferred: true };
+
+const methodsPath = '/api/instructor/payout-methods';
+
+export function fetchPayoutMethods(signal: AbortSignal) {
+  return apiFetch<{ methods: PayoutSetting[] }>(methodsPath, { signal, cache: 'no-store' });
+}
+
+export function updatePayoutMethod(change: MethodChange) {
+  return apiFetch<{ methods: PayoutSetting[] }>(methodsPath, {
+    method: 'PUT', body: JSON.stringify(change),
+  });
+}

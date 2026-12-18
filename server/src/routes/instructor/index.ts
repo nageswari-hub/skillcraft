@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
+import payoutMethodRoutes from './payoutMethods.js';
 import revenueRoutes from './revenue.js';
 import campaignRoutes, { visitCampaign } from './campaignLinks.js';
 import duplicateRoutes from './duplicates.js';
@@ -81,6 +82,7 @@ router.route('/courses/:id/meta')
     res.json(row);
   });
 
+router.use(payoutMethodRoutes);
 router.use(revenueRoutes);
 router.use(campaignRoutes);
 router.use(duplicateRoutes);
