@@ -3,7 +3,7 @@ import { z } from 'zod';
 import QRCode from 'qrcode';
 import { db } from '../db.js';
 import { AuthRequest, requireAuth, requireRole } from '../middleware/auth.js';
-import { recordStudentActivity } from '../studentActivity.js';
+import { checkInStudent } from '../studentCheckin.js';
 
 const router = Router();
 
@@ -91,41 +91,12 @@ router.patch('/:id/status', requireAuth, requireRole('instructor', 'admin'), (re
 
 router.post('/:id/checkin', requireAuth, (req: AuthRequest, res) => {
   const sessionId = Number(req.params.id);
-  const session = db.prepare('SELECT * FROM live_sessions WHERE id = ?').get(sessionId) as
-    | { id: number; cohort_id: number; checkin_code: string; status: string }
-    | undefined;
-  if (!session) {
-    res.status(404).json({ error: 'Live session not found' });
+  const result = checkInStudent(req.user!.id, sessionId, req.body?.code);
+  if (!result.ok) {
+    res.status(result.status).json({ error: result.error });
     return;
   }
-
-  const enrolled = db
-    .prepare('SELECT id FROM enrollments WHERE cohort_id = ? AND student_id = ?')
-    .get(session.cohort_id, req.user!.id);
-  if (!enrolled) {
-    res.status(403).json({ error: 'You are not enrolled in this cohort' });
-    return;
-  }
-
-  if (session.status !== 'live') {
-    res.status(400).json({ error: 'Check-in is only open while the session is LIVE' });
-    return;
-  }
-
-  const suppliedCode = typeof req.body?.code === 'string' ? req.body.code.trim().toUpperCase() : '';
-  if (!suppliedCode || suppliedCode !== session.checkin_code) {
-    res.status(400).json({ error: 'Invalid check-in code. Ask your instructor for the active session code.' });
-    return;
-  }
-
-  db.prepare(
-    `INSERT INTO attendance (session_id, student_id, method, status)
-     VALUES (?, ?, 'code', 'present')
-     ON CONFLICT(session_id, student_id) DO UPDATE SET status = 'present', checked_in_at = datetime('now')`
-  ).run(sessionId, req.user!.id);
-
-  recordStudentActivity(req.user!.id, 'session_attended', sessionId);
-  res.json({ ok: true, message: 'Checked in successfully!' });
+  res.json(result);
 });
 
 router.get('/:id/roster', requireAuth, requireRole('instructor', 'admin'), (req, res) => {
