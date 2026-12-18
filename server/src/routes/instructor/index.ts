@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { metadata, validId, invalid } from './validation.js';
 import { db } from '../../db.js';
 import taxProfileRoutes from './taxProfile.js';
 import profileRoutes from './profile.js';
@@ -44,17 +44,11 @@ router.get('/health', (_req, res) => {
   res.json({ ok: true, domain: 'instructor' });
 });
 
-const metadata = z.object({
-  syllabus: z.string().max(20000),
-  learning_outcomes: z.string().max(5000),
-  prerequisites: z.string().max(5000),
-}).strict();
-
 router.route('/courses/:id/meta')
   .all((req: AuthRequest, res, next) => {
     const id = Number(req.params.id);
-    if (!/^[1-9]\d*$/.test(String(req.params.id)) || !Number.isSafeInteger(id)) {
-      res.status(400).json({ error: 'Invalid course ID' });
+    if (!validId(req.params.id)) {
+      invalid(res, 'Invalid course ID');
       return;
     }
     const owned = db.prepare(`SELECT 1 FROM courses c WHERE c.id = ? AND ${courseAccess('management')}`)
@@ -75,7 +69,7 @@ router.route('/courses/:id/meta')
   .put((req, res) => {
     const parsed = metadata.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Provide text for all three fields within the allowed lengths.' });
+      invalid(res, parsed.error);
       return;
     }
     const { syllabus, learning_outcomes, prerequisites } = parsed.data;

@@ -1,20 +1,11 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { batch, invalid } from './validation.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
 const router = Router();
 const day = 86400000;
 const iso = (date: Date) => date.toISOString().slice(0, 10);
-const batch = z.object({
-  courseId: z.number().int().safe().positive(),
-  startDate: z.string().date(),
-  count: z.number().int().min(1).max(52).default(3),
-  capacity: z.number().int().safe().min(5),
-  frequency: z.enum(['monthly', 'biweekly']),
-  preview: z.boolean().default(false),
-}).strict();
-
 function occurrence(anchor: Date, index: number, frequency: 'monthly' | 'biweekly') {
   const date = new Date(anchor);
   if (frequency === 'biweekly') {
@@ -30,7 +21,7 @@ function occurrence(anchor: Date, index: number, frequency: 'monthly' | 'biweekl
 router.post('/cohorts/batch', (req: AuthRequest, res, next) => {
   const parsed = batch.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Choose a valid course, date, frequency, 1-52 cohorts and at least 5 seats.' });
+    invalid(res, parsed.error);
     return;
   }
   const { courseId, startDate, count, capacity, frequency, preview } = parsed.data;
@@ -69,9 +60,8 @@ router.post('/cohorts/batch', (req: AuthRequest, res, next) => {
     const conflict = cohorts.find(row => taken.has(row.start_date));
     if (conflict || cohorts.some(row => row.end_date.startsWith('+'))) {
       db.exec('ROLLBACK');
-      res.status(conflict ? 409 : 400).json({
-        error: conflict ? `A cohort already starts on ${conflict.start_date}. Choose another date.` : 'Dates exceed the supported range.',
-      });
+      if (conflict) res.status(409).json({ error: `A cohort already starts on ${conflict.start_date}. Choose another date.` });
+      else invalid(res, 'Dates exceed the supported range.', 'startDate');
       return;
     }
     if (!preview) {

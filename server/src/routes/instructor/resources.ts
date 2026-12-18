@@ -1,32 +1,13 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { resource, validId, invalid } from './validation.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
 const router = Router();
 const path = '/sessions/:id/resources';
-const resource = z.object({
-  title: z.string().trim().min(1).max(200),
-  resource_type: z.enum(['recording', 'slides']),
-  url: z.string().trim().max(4096).url(),
-}).strict().refine(data => {
-  try {
-    const url = new URL(data.url);
-    return /^https?:\/\/[^\s/]/i.test(data.url) && !/\s/.test(data.url) &&
-      !url.username && !url.password &&
-      (data.resource_type === 'recording' || /\.pdf$/i.test(url.pathname));
-  } catch {
-    return false;
-  }
-}, 'Use an HTTP or HTTPS link without credentials. Slide links must end in .pdf before any query string.');
-
-function validId(value: string) {
-  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
-}
-
 router.use(path, (req: AuthRequest, res, next) => {
   if (!validId(String(req.params.id))) {
-    res.status(400).json({ error: 'Invalid session ID.' });
+    invalid(res, 'Invalid session ID.');
     return;
   }
   const owned = db.prepare(`
@@ -44,7 +25,7 @@ router.use(path, (req: AuthRequest, res, next) => {
 
 router.param('resourceId', (_req, res, next, id) => {
   if (!validId(id)) {
-    res.status(400).json({ error: 'Invalid resource ID.' });
+    invalid(res, 'Invalid resource ID.');
     return;
   }
   next();
@@ -59,7 +40,7 @@ router.get(path, (req, res) => {
 router.post(path, (req, res) => {
   const parsed = resource.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0].message });
+    invalid(res, parsed.error);
     return;
   }
   const { title, resource_type, url } = parsed.data;
@@ -73,7 +54,7 @@ router.post(path, (req, res) => {
 router.put(`${path}/:resourceId`, (req, res) => {
   const parsed = resource.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0].message });
+    invalid(res, parsed.error);
     return;
   }
   const { title, resource_type, url } = parsed.data;

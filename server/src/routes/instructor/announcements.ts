@@ -1,21 +1,14 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { announcement, announcementPatch, validId, invalid } from './validation.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
 const router = Router();
 const path = '/cohorts/:id/announcements';
-const fields = z.object({
-  title: z.string().trim().min(1).max(160),
-  message: z.string().trim().min(1).max(5000),
-  pinned: z.boolean().optional(),
-}).strict();
-const patch = fields.partial().refine(value => Object.keys(value).length > 0);
-const validId = (id: string) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id));
 
 router.use(path, (req: AuthRequest, res, next) => {
   if (!validId(String(req.params.id))) {
-    res.status(400).json({ error: 'Invalid cohort ID.' });
+    invalid(res, 'Invalid cohort ID.');
     return;
   }
   const owned = db.prepare(`
@@ -31,7 +24,7 @@ router.use(path, (req: AuthRequest, res, next) => {
 
 router.param('announcementId', (_req, res, next, id) => {
   if (!validId(id)) {
-    res.status(400).json({ error: 'Invalid announcement ID.' });
+    invalid(res, 'Invalid announcement ID.');
     return;
   }
   next();
@@ -46,9 +39,9 @@ router.get(path, (req, res) => {
 });
 
 router.post(path, (req: AuthRequest, res) => {
-  const parsed = fields.safeParse(req.body);
+  const parsed = announcement.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Enter a title (1-160 characters) and message (1-5000 characters).' });
+    invalid(res, parsed.error);
     return;
   }
   const { title, message, pinned = false } = parsed.data;
@@ -60,9 +53,9 @@ router.post(path, (req: AuthRequest, res) => {
 });
 
 router.patch(`${path}/:announcementId`, (req: AuthRequest, res) => {
-  const parsed = patch.safeParse(req.body);
+  const parsed = announcementPatch.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Provide a valid title, message or pin status.' });
+    invalid(res, parsed.error);
     return;
   }
   const { title, message, pinned } = parsed.data;
