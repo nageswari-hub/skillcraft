@@ -258,4 +258,19 @@ export function runAdminMigrations(db: DatabaseSync): void {
       'whsec_89a4'
     );
   }
+
+  // PR #20: Scoped API Key Manager
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_api_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      label TEXT NOT NULL,
+      key_prefix TEXT NOT NULL,
+      key_hash TEXT NOT NULL,
+      scopes TEXT NOT NULL DEFAULT 'read:analytics',
+      active INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      revoked_at TEXT
+    );
+  `);
 }
