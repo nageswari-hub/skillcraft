@@ -1,3 +1,4 @@
+import { FeedbackMacros } from './FeedbackMacros';
 import { useEffect, useRef, useState } from 'react';
 import { formatDateTime } from '../../../lib/api';
 import { fetchRubric, saveRubricGrade } from '../api';
@@ -68,7 +69,7 @@ export function RubricGradingDrawer({ assignmentId, title, submission, onSaved }
       <button type="button" onClick={open} className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100">
         Grade Submission
       </button>
-      <dialog ref={dialog} aria-label="Grade submission" onCancel={event => { if (busy) event.preventDefault(); }}
+      <dialog ref={dialog} onClose={() => setRubric(undefined)} aria-label="Grade submission" onCancel={event => { if (busy) event.preventDefault(); }}
         className="fixed inset-y-0 left-auto right-0 m-0 h-full max-h-none w-full max-w-4xl bg-white p-0 text-sm text-slate-700 shadow-xl backdrop:bg-slate-900/40">
         <form onSubmit={save} className="flex min-h-full flex-col">
           <header className="space-y-2 border-b border-slate-200 p-6">
@@ -115,6 +116,7 @@ export function RubricGradingDrawer({ assignmentId, title, submission, onSaved }
                       placeholder="What went well? What should the learner work on next?"
                       className="mt-3 block w-full rounded-xl border border-slate-300 p-3 font-normal" />
                   </label>
+                  <FeedbackMacros feedback={feedback} onChange={setFeedback} />
                   <div aria-live="polite" className="rounded-xl bg-indigo-50 p-4 text-indigo-900">
                     <p className="font-semibold">Final weighted grade</p>
                     <p className="text-2xl font-bold">{ready ? grade.toFixed(2) : '--'} / 100</p>

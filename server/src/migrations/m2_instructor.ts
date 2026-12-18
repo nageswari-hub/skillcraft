@@ -22,6 +22,16 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_instructor_announcements_cohort
       ON instructor_announcements(cohort_id, pinned DESC, created_at DESC, id DESC);
 
+    CREATE TABLE IF NOT EXISTS instructor_feedback_macros (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      feedback_text TEXT NOT NULL,
+      category TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_feedback_macros_owner ON instructor_feedback_macros(instructor_id);
+
     CREATE TABLE IF NOT EXISTS instructor_rubric_scores (
       submission_id INTEGER NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
       criterion_id INTEGER NOT NULL,
