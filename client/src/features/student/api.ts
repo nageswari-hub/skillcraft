@@ -13,6 +13,31 @@ export interface StudentProfile {
   weekly_progress_hours: number;
 }
 
+export interface StudentActivityDay {
+  date: string;
+  label: string;
+  xp: number;
+  actions: number;
+  active: boolean;
+}
+
+export interface StudentStreakSummary {
+  current_streak: number;
+  best_streak: number;
+  total_xp: number;
+  days: StudentActivityDay[];
+}
+
+export function fetchStudentStreak(): Promise<StudentStreakSummary> {
+  return apiFetch<StudentStreakSummary>('/api/student/streak');
+}
+
+export function notifyStudentActivityChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('student-activity-updated'));
+  }
+}
+
 export function fetchStudentProfile(): Promise<{ profile: StudentProfile }> {
   return apiFetch<{ profile: StudentProfile }>('/api/student/profile');
 }

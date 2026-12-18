@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
 import { AuthRequest } from '../../middleware/auth.js';
+import { recordStudentActivity } from '../../studentActivity.js';
 
 const router = Router();
 
@@ -124,6 +125,7 @@ router.post('/', (req: AuthRequest, res) => {
     .run(studentId, module_id, note_title, note_content, is_bookmarked ? 1 : 0);
 
   const created = getNoteById(Number(result.lastInsertRowid));
+  recordStudentActivity(studentId, 'study_note_created', Number(result.lastInsertRowid));
   res.status(201).json({ note: created });
 });
 

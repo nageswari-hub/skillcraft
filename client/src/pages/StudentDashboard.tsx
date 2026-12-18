@@ -22,6 +22,8 @@ import { StudyNotesSection } from '../features/student/StudyNotesSection';
 import { DripCountdownChip, ExportCalendarButton } from '../features/student/DripCountdownChip';
 import { StudentProfileCard } from '../features/student/StudentProfileCard';
 import { ModuleDiscussion } from '../features/student/ModuleDiscussion';
+import { StudentStreakCard } from '../features/student/StudentStreakCard';
+import { notifyStudentActivityChanged } from '../features/student/api';
 
 interface DripModule {
   id: number;
@@ -223,6 +225,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const toggleModule = async (enrollmentId: number, moduleId: number) => {
     try {
       await apiFetch(`/api/courses/enrollments/${enrollmentId}/modules/${moduleId}/toggle`, { method: 'POST' });
+      notifyStudentActivityChanged();
       await loadAll();
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
@@ -236,6 +239,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         method: 'POST',
         body: JSON.stringify({ code }),
       });
+      notifyStudentActivityChanged();
       setBanner({ type: 'ok', text: res.message });
       await loadAll();
     } catch (e) {
@@ -254,6 +258,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         method: 'POST',
         body: JSON.stringify({ submission_url: form.url, notes: form.notes || '' }),
       });
+      notifyStudentActivityChanged();
       setBanner({ type: 'ok', text: 'Assignment submitted for instructor & peer review!' });
       await loadAll();
     } catch (e) {
@@ -272,6 +277,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         method: 'POST',
         body: JSON.stringify({ rating: form.rating || 5, score: form.score || 90, feedback: form.feedback }),
       });
+      notifyStudentActivityChanged();
       setBanner({ type: 'ok', text: 'Peer review recorded!' });
       await loadAll();
     } catch (e) {
@@ -397,6 +403,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       </div>
 
       <StudentProfileCard user={user} />
+      <StudentStreakCard />
 
       {/* Sub-navigation Tabs */}
       <StudentTabShell

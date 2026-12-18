@@ -16,6 +16,7 @@ import {
   StudentNote,
   toggleStudentNoteBookmark,
   updateStudentNote,
+  notifyStudentActivityChanged,
 } from './api';
 import { formatDateTime } from '../../lib/api';
 
@@ -130,6 +131,7 @@ export const StudyNotesSection: React.FC<StudyNotesSectionProps> = ({ modules })
           note_content: noteContent.trim(),
           is_bookmarked: isBookmarked,
         });
+        notifyStudentActivityChanged();
       }
       setModalOpen(false);
       await loadNotes();
