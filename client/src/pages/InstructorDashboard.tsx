@@ -156,6 +156,37 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState<Record<string, boolean>>({});
+  const pending = React.useRef(new Set<string>());
+  const showError = (key: string, message: string) => setFormErrors(errors => ({ ...errors, [key]: message }));
+  const inlineError = (key: string) => formErrors[key] && (
+    <p role="alert" className="text-sm font-medium text-rose-700">{formErrors[key]}</p>
+  );
+
+  async function submitForm(key: string, validation: string, save: () => Promise<void>) {
+    if (pending.current.has(key)) return;
+    showError(key, validation);
+    if (validation) return;
+    pending.current.add(key);
+    setSubmitting(prev => ({ ...prev, [key]: true }));
+    try {
+      await save();
+    } catch (err) {
+      showError(key, (err as Error).message);
+    } finally {
+      pending.current.delete(key);
+      setSubmitting(prev => ({ ...prev, [key]: false }));
+    }
+  }
+
+  function cohortError(c: { title: string; start_date: string; end_date: string; price_dollars: number }) {
+    if (!c?.title.trim()) return 'Enter a cohort title.';
+    if (!c.start_date || !c.end_date || c.end_date <= c.start_date) return 'Choose an end date after the start date.';
+    if (!Number.isFinite(c.price_dollars) || c.price_dollars < 0) return 'Enter a nonnegative price.';
+    return '';
+  }
+
   // Forms
   const [newCourse, setNewCourse] = useState({
     title: '',
@@ -297,45 +328,54 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
+    const validation = !newCourse.title.trim() || !newCourse.category.trim() || !newCourse.description.trim()
+      ? 'Enter a course title, category and description.'
+      : !Number.isSafeInteger(newCourse.capacity) || newCourse.capacity < 5
+        ? 'Capacity must be a whole number of at least 5.'
+        : cohortError({ ...newCourse, title: newCourse.cohort_title });
+    await submitForm('course', validation, async () => {
       await apiFetch('/api/courses', { method: 'POST', body: JSON.stringify(newCourse) });
       setBanner({ type: 'ok', text: `Created course "${newCourse.title}" with initial cohort!` });
       setNewCourse({ ...newCourse, title: '', description: '' });
       await loadAll();
-    } catch (err) {
-      setBanner({ type: 'err', text: (err as Error).message });
-    }
+    });
   };
 
   const handleAddModule = async (courseId: number) => {
     const m = newModule[courseId];
-    if (!m?.title) return;
-    try {
+    const validation = !m?.title.trim() ? 'Enter a module title.'
+      : !Number.isInteger(m.unlock_day) || m.unlock_day < 0 || m.unlock_day > 180
+        ? 'Unlock day must be a whole number from 0 to 180.' : '';
+    await submitForm('module-' + courseId, validation, async () => {
       await apiFetch(`/api/courses/${courseId}/modules`, { method: 'POST', body: JSON.stringify(m) });
       setBanner({ type: 'ok', text: `Added drip module "${m.title}" (unlocks Day ${m.unlock_day})` });
       setNewModule({ ...newModule, [courseId]: { title: '', lesson_type: 'workshop', duration_min: 60, unlock_day: 7, summary: '' } });
       await loadAll();
-    } catch (err) {
-      setBanner({ type: 'err', text: (err as Error).message });
-    }
+    });
   };
 
   const handleAddRecurringCohort = async (courseId: number) => {
     const c = newCohort[courseId];
-    if (!c?.title) return;
-    try {
+    const validation = cohortError(c);
+    await submitForm('cohort-' + courseId, validation, async () => {
       await apiFetch(`/api/courses/${courseId}/cohorts`, { method: 'POST', body: JSON.stringify(c) });
       setBanner({ type: 'ok', text: `Launched recurring cohort "${c.title}"!` });
       await loadAll();
-    } catch (err) {
-      setBanner({ type: 'err', text: (err as Error).message });
-    }
+    });
   };
 
   const [savingSchedule, setSavingSchedule] = useState<number | null>(null);
   const [scheduleMessage, setScheduleMessage] = useState<{ id: number; error: boolean; text: string } | null>(null);
 
   const changeSchedule = async (id: number, changes: { moduleIds?: number[]; shiftDays?: number }) => {
+    if (savingSchedule !== null) return;
+    const previous = courses.find(course => course.id === id)?.modules;
+    const setOrder = (modules: Course['modules']) => setCourses(current =>
+      current.map(course => course.id === id ? { ...course, modules } : course));
+    if (changes.moduleIds && previous) {
+      const byId = new Map(previous.map(module => [module.id, module]));
+      setOrder(changes.moduleIds.map(moduleId => byId.get(moduleId)!));
+    }
     setSavingSchedule(id);
     setScheduleMessage(null);
     try {
@@ -343,6 +383,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       await loadAll();
       setScheduleMessage({ id, error: false, text: changes.moduleIds ? 'Module order saved.' : 'Drip schedule shifted.' });
     } catch (error) {
+      if (changes.moduleIds && previous) setOrder(previous);
       setScheduleMessage({ id, error: true, text: (error as Error).message });
     } finally {
       setSavingSchedule(null);
@@ -363,7 +404,9 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
   const handleCreateSession = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
+    const validation = !newSession.cohort_id || !newSession.title.trim()
+      ? 'Choose a cohort and enter a workshop title.' : '';
+    await submitForm('session', validation, async () => {
       await apiFetch<{ checkin_code: string }>('/api/sessions', {
         method: 'POST',
         body: JSON.stringify(newSession),
@@ -371,9 +414,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       setBanner({ type: 'ok', text: `Live session created!` });
       setNewSession({ ...newSession, title: '' });
       await loadAll();
-    } catch (err) {
-      setBanner({ type: 'err', text: (err as Error).message });
-    }
+    });
   };
 
   const handleSessionStatus = async (id: number, status: 'scheduled' | 'live' | 'completed') => {
@@ -489,6 +530,12 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
   const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (creating || (criteria.length && rubricError(criteria))) return;
+    showError('assignment', '');
+    if (!pendingAssignment && (!newAssignment.cohort_id || !newAssignment.title.trim() ||
+      !newAssignment.description.trim() || !newAssignment.due_date)) {
+      showError('assignment', 'Choose a cohort and due date, and enter a title and instructions.');
+      return;
+    }
     setCreating(true);
     let id = pendingAssignment;
     try {
@@ -504,7 +551,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       await loadAll();
     } catch (err) {
       if (id) setPendingAssignment(id);
-      setBanner({ type: 'err', text: (err as Error).message });
+      showError('assignment', (err as Error).message);
     } finally {
       setCreating(false);
     }
@@ -586,7 +633,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {tab === 'builder' && (
         <div className="space-y-6">
           {user?.role === 'instructor' && <AtRiskStudents courses={courses} />}
-          <form onSubmit={handleCreateCourse} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+          <form noValidate onSubmit={handleCreateCourse} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <fieldset className="space-y-3" disabled={submitting.course}>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Plus className="h-4 w-4 text-indigo-600" />
               Create New Cohort Course
@@ -651,12 +699,14 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm"
               />
               <button
-                type="submit"
+                type="submit" disabled={submitting.course}
                 className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
               >
                 Create Course
               </button>
             </div>
+            </fieldset>
+            {inlineError('course')}
           </form>
 
           {user?.role === 'instructor' && <TeachingAssistants />}
@@ -746,7 +796,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                     </div>
                   ))}
                 </div>
-                <div className="grid sm:grid-cols-5 gap-2 pt-2">
+                <div className="grid sm:grid-cols-6 gap-2 pt-2">
                   <input
                     placeholder="Next Cohort Title"
                     value={newCohort[course.id]?.title || ''}
@@ -755,9 +805,9 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                         ...newCohort,
                         [course.id]: {
                           title: e.target.value,
-                          start_date: newCohort[course.id]?.start_date || '2027-02-01',
-                          end_date: newCohort[course.id]?.end_date || '2027-03-01',
-                          price_dollars: newCohort[course.id]?.price_dollars || 449,
+                          start_date: newCohort[course.id]?.start_date ?? '2027-02-01',
+                          end_date: newCohort[course.id]?.end_date ?? '2027-03-01',
+                          price_dollars: newCohort[course.id]?.price_dollars ?? 449,
                         },
                       })
                     }
@@ -765,20 +815,29 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   />
                   <input
                     type="date"
-                    value={newCohort[course.id]?.start_date || '2027-02-01'}
+                    value={newCohort[course.id]?.start_date ?? '2027-02-01'}
                     onChange={(e) =>
                       setNewCohort({
                         ...newCohort,
                         [course.id]: {
                           title: newCohort[course.id]?.title || '',
                           start_date: e.target.value,
-                          end_date: newCohort[course.id]?.end_date || '2027-03-01',
-                          price_dollars: newCohort[course.id]?.price_dollars || 449,
+                          end_date: newCohort[course.id]?.end_date ?? '2027-03-01',
+                          price_dollars: newCohort[course.id]?.price_dollars ?? 449,
                         },
                       })
                     }
                     className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                   />
+                  <input type="date" aria-label="Cohort end date"
+                    value={newCohort[course.id]?.end_date ?? '2027-03-01'}
+                    onChange={e => setNewCohort({ ...newCohort, [course.id]: {
+                      title: newCohort[course.id]?.title ?? '',
+                      start_date: newCohort[course.id]?.start_date ?? '2027-02-01',
+                      price_dollars: newCohort[course.id]?.price_dollars ?? 449,
+                      end_date: e.target.value,
+                    } })}
+                    className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
                   <input
                     type="number"
                     placeholder="Price $"
@@ -788,8 +847,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                         ...newCohort,
                         [course.id]: {
                           title: newCohort[course.id]?.title || '',
-                          start_date: newCohort[course.id]?.start_date || '2027-02-01',
-                          end_date: newCohort[course.id]?.end_date || '2027-03-01',
+                          start_date: newCohort[course.id]?.start_date ?? '2027-02-01',
+                          end_date: newCohort[course.id]?.end_date ?? '2027-03-01',
                           price_dollars: Number(e.target.value),
                         },
                       })
@@ -798,12 +857,14 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   />
                   <button
                     type="button"
+                    disabled={submitting['cohort-' + course.id]}
                     onClick={() => handleAddRecurringCohort(course.id)}
                     className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
                   >
                     + Add Cohort
                   </button>
                 </div>
+                {inlineError('cohort-' + course.id)}
                 {user?.role === 'instructor' && <Announcements cohorts={course.cohorts} />}
                 {user?.role === 'instructor' && <WaitlistPanel cohorts={course.cohorts} onAdmitted={loadAll} />}
                 {user?.role === 'instructor' && <BatchCertificates cohorts={course.cohorts} />}
@@ -951,12 +1012,14 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   />
                   <button
                     type="button"
+                    disabled={submitting['module-' + course.id]}
                     onClick={() => handleAddModule(course.id)}
                     className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold cursor-pointer"
                   >
                     + Add Drip Module
                   </button>
                 </div>
+                {inlineError('module-' + course.id)}
               </div>
             </div>
           ))}
@@ -966,7 +1029,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {/* TAB 2: Live Workshop Check-In Console */}
       {tab === 'sessions' && (
         <div className="space-y-6">
-          <form onSubmit={handleCreateSession} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <form noValidate onSubmit={handleCreateSession} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <fieldset className="space-y-3" disabled={submitting.session}>
             <h2 className="text-base font-bold text-slate-900">Schedule or Launch Live Workshop</h2>
             <div className="grid sm:grid-cols-5 gap-3">
               <select
@@ -996,12 +1060,14 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 <option value="scheduled">Schedule Upcoming</option>
               </select>
               <button
-                type="submit"
+                type="submit" disabled={submitting.session}
                 className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer"
               >
                 Create Session
               </button>
             </div>
+            </fieldset>
+            {inlineError('session')}
           </form>
 
           {user?.role === 'instructor' && <FeedbackSummary sessions={sessions} />}
@@ -1102,7 +1168,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       {/* TAB 3: Assignment & Review Queue */}
       {tab === 'reviews' && (
         <div className="space-y-6">
-          <form onSubmit={handleCreateAssignment} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <form noValidate onSubmit={handleCreateAssignment} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
             <h2 className="text-base font-bold text-slate-900">Create Assignment</h2>
             <div className="grid sm:grid-cols-4 gap-3">
               <select disabled={creating || !!pendingAssignment}
@@ -1149,6 +1215,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                 <RubricFields rows={criteria} onChange={setCriteria} />
               </fieldset>
             )}
+            {inlineError('assignment')}
           </form>
 
           {assignments.map((a) => (

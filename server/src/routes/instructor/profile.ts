@@ -1,34 +1,9 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { profile, invalid } from './validation.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
 const router = Router();
-
-function link(domain?: string) {
-  return z.string().trim().max(2048).refine(value => {
-    if (!value) return true;
-    if (!/^https?:\/\/[^/]/i.test(value) || /[\s\\]/.test(value)) return false;
-    try {
-      const url = new URL(value);
-      return !url.username && !url.password && (!domain ||
-        (url.hostname === domain || url.hostname === 'www.' + domain) && !url.port);
-    } catch {
-      return false;
-    }
-  }, 'Use a valid HTTP or HTTPS URL' + (domain ? ' on ' + domain : '') + '.');
-}
-
-const profile = z.object({
-  bio: z.string().trim().max(2000),
-  headline: z.string().trim().max(150),
-  expertise: z.string().trim().max(500),
-  qualifications: z.string().trim().max(1000),
-  certifications: z.array(z.string().trim().min(1).max(160)).max(20),
-  linkedin: link('linkedin.com'),
-  github: link('github.com'),
-  portfolio: link(),
-}).strict();
 
 function readProfile(id: number) {
   const row = db.prepare(`
@@ -51,8 +26,7 @@ router.get('/', (req: AuthRequest, res) => {
 router.put('/', (req: AuthRequest, res) => {
   const parsed = profile.safeParse(req.body);
   if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    res.status(400).json({ error: [issue.path.join('.'), issue.message].filter(Boolean).join(': ') });
+    invalid(res, parsed.error);
     return;
   }
   const id = req.user!.id;

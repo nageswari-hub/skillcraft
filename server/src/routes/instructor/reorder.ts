@@ -1,23 +1,22 @@
 import { Router } from 'express';
-import { z } from 'zod';
+import { changes, validId, invalid } from './validation.js';
 import { courseAccess } from './teachingAssistants.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
 const router = Router();
-const changes = z.object({
-  moduleIds: z.array(z.number().int().positive().safe()).min(1).optional(),
-  shiftDays: z.number().int().min(-180).max(180).optional(),
-}).strict().refine(({ moduleIds, shiftDays }) => moduleIds || shiftDays);
-
 router.patch('/courses/:id/reorder', (req: AuthRequest, res, next) => {
   const courseId = Number(req.params.id);
   const input = changes.safeParse(req.body);
-  if (!/^[1-9]\d*$/.test(String(req.params.id)) || !Number.isSafeInteger(courseId) || !input.success) {
-    res.status(400).json({ error: 'Provide a valid course ID and module order or whole-day shift.' });
+  if (!validId(req.params.id)) {
+    invalid(res, 'Invalid course ID.');
     return;
   }
 
+  if (!input.success) {
+    invalid(res, input.error);
+    return;
+  }
   db.exec('BEGIN IMMEDIATE');
   try {
     const owned = db.prepare(`SELECT 1 FROM courses c WHERE c.id = ? AND ${courseAccess('management')}`)
@@ -36,12 +35,12 @@ router.patch('/courses/:id/reorder', (req: AuthRequest, res, next) => {
     if (!rows.length || order.length !== rows.length || new Set(order).size !== rows.length ||
         order.some(id => !byId.has(id))) {
       db.exec('ROLLBACK');
-      res.status(400).json({ error: 'Include every module in this course exactly once.' });
+      invalid(res, 'Include every module in this course exactly once.', 'moduleIds');
       return;
     }
     if (rows.some(row => row.unlock_day + shiftDays < 0 || row.unlock_day + shiftDays > 180)) {
       db.exec('ROLLBACK');
-      res.status(400).json({ error: 'All unlock days must stay between 0 and 180.' });
+      invalid(res, 'All unlock days must stay between 0 and 180.', 'shiftDays');
       return;
     }
 
