@@ -652,3 +652,14 @@ export function sendTestEmail(recipient_email: string, template_key: string): Pr
     body: JSON.stringify({ recipient_email, template_key }),
   });
 }
+
+export interface AdminSearchResult {
+  users: Array<{ id: number; name: string; email: string; role: string }>;
+  cohorts: Array<{ id: number; title: string; status: string; course_title: string }>;
+  certs: Array<{ cert_code: string; student_name: string; course_title: string; status: string }>;
+  promos: Array<{ id: number; code: string; discount_type: string; discount_value: number; active: number }>;
+}
+
+export function searchAdminRecords(q: string): Promise<AdminSearchResult> {
+  return apiFetch(`/api/admin/search?q=${encodeURIComponent(q)}`);
+}

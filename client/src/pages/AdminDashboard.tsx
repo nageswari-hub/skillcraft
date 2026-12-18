@@ -7,6 +7,7 @@ import { AuditLogsTab } from '../features/admin/AuditLogsTab';
 import { CourseApprovalsPanel } from '../features/admin/CourseApprovalsPanel';
 import { GuardrailsPanel } from '../features/admin/GuardrailsPanel';
 import { GradingSlaPanel } from '../features/admin/GradingSlaPanel';
+import { AdminOmnisearch } from '../features/admin/AdminOmnisearch';
 import { InstructorKycPanel } from '../features/admin/InstructorKycPanel';
 import { UsersGovernanceTable } from '../features/admin/UsersGovernanceTable';
 import { PromoScopeManager } from '../features/admin/PromoScopeManager';
@@ -207,6 +208,8 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         </div>
         <AdminHealthBadge />
       </div>
+
+      <AdminOmnisearch onNavigateTab={setTab} />
 
       {banner && (
         <div
