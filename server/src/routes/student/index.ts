@@ -12,6 +12,7 @@ import assignmentDraftRoutes from './assignmentDrafts.js';
 import submissionLinksRoutes from './submissionLinks.js';
 import peerQueueRoutes from './peerQueue.js';
 import reviewVotesRoutes from './reviewVotes.js';
+import waitlistRoutes from './waitlist.js';
 
 const router = Router();
 
@@ -39,5 +40,6 @@ router.use('/assignment-drafts', assignmentDraftRoutes);
 router.use('/submission-links', submissionLinksRoutes);
 router.use('/peer-queue', peerQueueRoutes);
 router.use('/review-votes', reviewVotesRoutes);
+router.use('/waitlist', waitlistRoutes);
 
 export default router;

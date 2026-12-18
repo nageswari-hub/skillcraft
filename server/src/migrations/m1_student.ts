@@ -136,5 +136,16 @@ export function runStudentMigrations(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_student_review_votes_voter
       ON student_review_votes(voter_id, review_id);
+
+    CREATE TABLE IF NOT EXISTS student_waitlists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(student_id, cohort_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_student_waitlists_cohort
+      ON student_waitlists(cohort_id, created_at, id);
   `);
 }
