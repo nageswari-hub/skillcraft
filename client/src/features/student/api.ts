@@ -87,6 +87,38 @@ export function deleteStudentSessionBookmark(
   );
 }
 
+export interface StudentAssignmentDraft {
+  assignment_id: number;
+  submission_url: string;
+  notes: string;
+  updated_at: string;
+}
+
+export function fetchStudentAssignmentDrafts(): Promise<{ drafts: StudentAssignmentDraft[] }> {
+  return apiFetch<{ drafts: StudentAssignmentDraft[] }>('/api/student/assignment-drafts');
+}
+
+export function saveStudentAssignmentDraft(
+  assignmentId: number,
+  submissionUrl: string,
+  notes: string
+): Promise<{ draft: StudentAssignmentDraft }> {
+  return apiFetch<{ draft: StudentAssignmentDraft }>('/api/student/assignment-drafts', {
+    method: 'PUT',
+    body: JSON.stringify({
+      assignment_id: assignmentId,
+      submission_url: submissionUrl,
+      notes,
+    }),
+  });
+}
+
+export function deleteStudentAssignmentDraft(assignmentId: number): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>(`/api/student/assignment-drafts/${assignmentId}`, {
+    method: 'DELETE',
+  });
+}
+
 export function fetchStudentRsvps(): Promise<{ rsvps: StudentSessionRsvp[] }> {
   return apiFetch<{ rsvps: StudentSessionRsvp[] }>('/api/student/rsvp');
 }
