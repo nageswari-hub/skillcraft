@@ -13,6 +13,7 @@ import { SessionResources } from '../features/instructor/workshops/SessionResour
 import { AtRiskStudents } from '../features/instructor/cohorts/AtRiskStudents';
 import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
 import { LivePolls } from '../features/instructor/workshops/LivePolls';
+import { FeedbackSummary } from '../features/instructor/workshops/FeedbackSummary';
 import React, { useEffect, useState } from 'react';
 import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
 import { BatchCertificates } from '../features/instructor/cohorts/BatchCertificates';
@@ -998,6 +999,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
             </div>
           </form>
 
+          {user?.role === 'instructor' && <FeedbackSummary sessions={sessions} />}
           <div className="grid gap-4">
             {sessions.map((s) => (
               <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-4">
