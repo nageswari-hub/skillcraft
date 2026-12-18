@@ -36,6 +36,17 @@ export interface StudentProfile {
   learning_goal: string;
   weekly_goal_hours: number;
   weekly_progress_hours: number;
+  peer_directory_opt_in: boolean;
+}
+
+export interface StudentCohortPeer {
+  id: number;
+  name: string;
+  avatar_initials: string;
+}
+
+export function fetchStudentCohortPeers(cohortId: number): Promise<{ peers: StudentCohortPeer[] }> {
+  return apiFetch<{ peers: StudentCohortPeer[] }>(`/api/student/cohort/${cohortId}/peers`);
 }
 
 export interface StudentActivityDay {

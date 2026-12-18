@@ -23,6 +23,7 @@ import { StudentTabShell } from '../features/student/StudentTabShell';
 import { StudyNotesSection } from '../features/student/StudyNotesSection';
 import { DripCountdownChip, ExportCalendarButton } from '../features/student/DripCountdownChip';
 import { StudentProfileCard } from '../features/student/StudentProfileCard';
+import { StudentCohortPeerDirectory } from '../features/student/StudentCohortPeerDirectory';
 import { ModuleDiscussion } from '../features/student/ModuleDiscussion';
 import { StudentStreakCard } from '../features/student/StudentStreakCard';
 import { SessionReplayBookmarks } from '../features/student/SessionReplayBookmarks';
@@ -896,16 +897,19 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                     </div>
 
                     <div className="border-b border-slate-200 px-6 py-4">
-                      <button
-                        type="button"
-                        aria-expanded={billingOpen === enr.id}
-                        aria-controls={`billing-${enr.id}`}
-                        onClick={() => setBillingOpen((current) => current === enr.id ? null : enr.id)}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                      >
-                        <Download className="h-4 w-4" />
-                        Billing & Receipts
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          aria-expanded={billingOpen === enr.id}
+                          aria-controls={`billing-${enr.id}`}
+                          onClick={() => setBillingOpen((current) => current === enr.id ? null : enr.id)}
+                          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Download className="h-4 w-4" />
+                          Billing & Receipts
+                        </button>
+                        <StudentCohortPeerDirectory cohortId={enr.cohort_id} cohortTitle={enr.cohort_title} />
+                      </div>
                       {billingOpen === enr.id && (
                         <div id={`billing-${enr.id}`} className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
                           <div className="grid gap-2 text-sm sm:grid-cols-2">
