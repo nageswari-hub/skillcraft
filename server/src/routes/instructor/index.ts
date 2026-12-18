@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
 import taxProfileRoutes from './taxProfile.js';
+import teachingAssistants, { courseAccess } from './teachingAssistants.js';
 import certificateRoutes from './batchCertificates.js';
 import statementRoutes from './payoutStatement.js';
 import payoutMethodRoutes from './payoutMethods.js';
@@ -32,6 +33,7 @@ router.get('/campaign-links/visit/:code', visitCampaign);
 router.use(requireAuth);
 router.use('/sessions/:id/polls', pollRoutes);
 router.use(requireRole('instructor'));
+router.use(teachingAssistants);
 
 router.get('/health', (_req, res) => {
   res.json({ ok: true, domain: 'instructor' });
@@ -50,7 +52,7 @@ router.route('/courses/:id/meta')
       res.status(400).json({ error: 'Invalid course ID' });
       return;
     }
-    const owned = db.prepare('SELECT 1 FROM courses WHERE id = ? AND instructor_id = ?')
+    const owned = db.prepare(`SELECT 1 FROM courses c WHERE c.id = ? AND ${courseAccess('management')}`)
       .get(id, req.user!.id);
     if (!owned) {
       res.status(404).json({ error: 'Course not found' });

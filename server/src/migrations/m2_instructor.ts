@@ -10,6 +10,17 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_tas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      assigned_role TEXT NOT NULL CHECK(assigned_role IN ('Co-Instructor','Teaching Assistant')),
+      permissions TEXT NOT NULL CHECK(json_valid(permissions)),
+      invitation_status TEXT NOT NULL DEFAULT 'pending' CHECK(invitation_status IN ('pending','accepted')),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(course_id, user_id)
+    );
+
     CREATE TABLE IF NOT EXISTS instructor_tax_profiles (
       instructor_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       legal_entity_name TEXT NOT NULL,

@@ -1,5 +1,6 @@
 import { Router, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import { courseAccess } from './teachingAssistants.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
 
@@ -18,7 +19,7 @@ function requireOwner(req: AuthRequest, res: Response, next: NextFunction) {
   const session = db.prepare(`
     SELECT s.id FROM live_sessions s
     JOIN cohorts ch ON ch.id = s.cohort_id JOIN courses c ON c.id = ch.course_id
-    WHERE s.id = ? AND c.instructor_id = ?
+    WHERE s.id = ? AND ${courseAccess('attendance')}
   `).get(id, req.user!.id);
   if (!session) {
     res.status(404).json({ error: 'Session not found.' });
