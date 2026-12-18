@@ -245,3 +245,38 @@ export function editAnnouncement(id: number, postId: number, changes: Partial<An
 export function deleteAnnouncement(id: number, postId: number) {
   return apiFetch(`${announcementPath(id)}/${postId}`, { method: 'DELETE' });
 }
+
+export interface RubricCriterion {
+  id?: number;
+  criteria: string;
+  description: string;
+  weight: number;
+  max_pts: number;
+}
+
+const rubricPath = (id: number) => `/api/instructor/assignments/${id}/rubrics`;
+
+export function fetchRubric(id: number) {
+  return apiFetch<{ criteria: (RubricCriterion & { id: number })[]; version: string }>(rubricPath(id));
+}
+
+export function saveRubric(id: number, criteria: RubricCriterion[], existing = false) {
+  return apiFetch<{ criteria: RubricCriterion[] }>(rubricPath(id), {
+    method: existing ? 'PUT' : 'POST', body: JSON.stringify({ criteria }),
+  });
+}
+
+export function deleteRubric(id: number) {
+  return apiFetch(rubricPath(id), { method: 'DELETE' });
+}
+
+export function saveRubricGrade(id: number, grade: {
+  scores: Array<{ criterionId: number; score: number }>;
+  feedback: string;
+  submittedAt: string;
+  rubricVersion: string;
+}) {
+  return apiFetch<{ score: number }>(`/api/instructor/submissions/${id}/rubric-grade`, {
+    method: 'POST', body: JSON.stringify(grade),
+  });
+}

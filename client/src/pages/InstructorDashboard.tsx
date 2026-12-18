@@ -1,3 +1,4 @@
+import { RubricGradingDrawer } from '../features/instructor/grading/RubricGradingDrawer';
 import { Announcements } from '../features/instructor/cohorts/Announcements';
 import { AssignmentRubric, RubricFields, rubricError } from '../features/instructor/grading/RubricBuilder';
 import { saveRubric, type RubricCriterion } from '../features/instructor/api';
@@ -97,6 +98,7 @@ interface Assignment {
     id: number;
     student_name: string;
     submission_url: string;
+    submitted_at: string;
     notes: string;
     instructor_score: number | null;
     instructor_feedback: string;
@@ -1156,6 +1158,17 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                             {sub.submission_url} <ExternalLink className="h-3 w-3" />
                           </a>
                         </div>
+                        {user?.role === 'instructor' && sub.status === 'submitted' && (
+                          <RubricGradingDrawer assignmentId={a.id} title={a.title} submission={sub} onSaved={score => {
+                            setGradeForm(current => {
+                              const next = { ...current };
+                              delete next[sub.id];
+                              return next;
+                            });
+                            setBanner({ type: 'ok', text: `Saved ${score}/100 for ${sub.student_name}.` });
+                            void loadAll();
+                          }} />
+                        )}
                         <span
                           className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
                             sub.status === 'reviewed'
