@@ -91,6 +91,35 @@ export function leaveStudentWaitlist(cohortId: number): Promise<{ ok: boolean; c
   });
 }
 
+export interface StudentTransferRequest {
+  id: number;
+  source_enrollment_id: number;
+  source_cohort_id: number;
+  source_cohort_title: string;
+  target_cohort_id: number | null;
+  target_cohort_title: string | null;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requested_at: string;
+}
+
+export function fetchStudentTransferRequests(): Promise<{ requests: StudentTransferRequest[] }> {
+  return apiFetch<{ requests: StudentTransferRequest[] }>('/api/student/transfers');
+}
+
+export function requestStudentTransfer(
+  enrollmentId: number,
+  reason = ''
+): Promise<Pick<StudentTransferRequest, 'id' | 'source_cohort_id' | 'source_cohort_title' | 'target_cohort_id' | 'target_cohort_title' | 'status'>> {
+  return apiFetch(
+    `/api/student/transfers/${enrollmentId}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }
+  );
+}
+
 export interface StudentSessionBookmark {
   id: number;
   session_id: number;
