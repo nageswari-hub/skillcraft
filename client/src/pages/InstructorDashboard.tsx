@@ -14,6 +14,7 @@ import { AtRiskStudents } from '../features/instructor/cohorts/AtRiskStudents';
 import { WorkshopQA } from '../features/instructor/workshops/WorkshopQA';
 import { LivePolls } from '../features/instructor/workshops/LivePolls';
 import { FeedbackSummary } from '../features/instructor/workshops/FeedbackSummary';
+import { InstructorProfile } from '../features/instructor/InstructorProfile';
 import React, { useEffect, useState } from 'react';
 import { WaitlistPanel } from '../features/instructor/cohorts/WaitlistPanel';
 import { BatchCertificates } from '../features/instructor/cohorts/BatchCertificates';
@@ -29,6 +30,7 @@ import {
   Users,
   CheckSquare,
   DollarSign,
+  UserRound,
   QrCode,
   Play,
   Square,
@@ -145,7 +147,7 @@ interface Props {
 }
 
 export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
-  const [tab, setTab] = useState<'builder' | 'sessions' | 'reviews' | 'payouts'>('builder');
+  const [tab, setTab] = useState<'builder' | 'sessions' | 'reviews' | 'payouts' | 'profile'>('builder');
   const [batchCourse, setBatchCourse] = useState<number | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -558,6 +560,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           { id: 'sessions', label: 'Live Workshop Check-In', icon: Radio },
           { id: 'reviews', label: 'Assignment & Review Queue', icon: CheckSquare },
           { id: 'payouts', label: 'Revenue & Payouts', icon: DollarSign },
+          ...(user?.role === 'instructor' ? [{ id: 'profile', label: 'Instructor Profile', icon: UserRound }] : []),
         ].map((t) => {
           const Icon = t.icon;
           return (
@@ -576,6 +579,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           );
         })}
       </div>
+
+      {tab === 'profile' && user?.role === 'instructor' && <InstructorProfile key={user.id} />}
 
       {/* TAB 1: Course & Drip Builder */}
       {tab === 'builder' && (
