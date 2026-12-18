@@ -289,3 +289,137 @@ export async function downloadPayoutsAchCsv(): Promise<string> {
   if (!res.ok) throw new Error('Failed to export ACH CSV');
   return res.text();
 }
+
+export interface PayoutHold {
+  id: number;
+  payout_id: number;
+  on_hold: number;
+  reason: string;
+  flagged_by: string;
+  updated_at: string;
+}
+
+export function fetchPayoutHolds(): Promise<{ holds: PayoutHold[] }> {
+  return apiFetch('/api/admin/payouts/holds');
+}
+
+export function togglePayoutHold(
+  payoutId: number,
+  on_hold: boolean,
+  reason: string
+): Promise<{ ok: boolean; on_hold: boolean }> {
+  return apiFetch(`/api/admin/payouts/${payoutId}/hold`, {
+    method: 'PUT',
+    body: JSON.stringify({ on_hold, reason }),
+  });
+}
+
+export interface LedgerSummary {
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  refund_cents: number;
+  net_platform_fee_cents: number;
+  net_instructor_share_cents: number;
+  paid_out_cents: number;
+  pending_payout_cents: number;
+}
+
+export interface LedgerCohortRow {
+  cohort_id: number;
+  cohort_title: string;
+  course_title: string;
+  instructor_name: string;
+  enrollments_count: number;
+  gross_cents: number;
+  discount_cents: number;
+  net_cents: number;
+  refund_cents: number;
+  net_platform_fee_cents: number;
+  net_instructor_cents: number;
+}
+
+export function fetchAdminLedger(): Promise<{ summary: LedgerSummary; rows: LedgerCohortRow[] }> {
+  return apiFetch('/api/admin/ledger');
+}
+
+export interface CertBranding {
+  id: number;
+  issuer_title: string;
+  signatory_name: string;
+  signatory_role: string;
+  accent_hex: string;
+  seal_text: string;
+  updated_by: string;
+  updated_at: string;
+}
+
+export function fetchCertBranding(): Promise<{ branding: CertBranding }> {
+  return apiFetch('/api/admin/certs/branding');
+}
+
+export function saveCertBranding(payload: {
+  issuer_title: string;
+  signatory_name: string;
+  signatory_role: string;
+  accent_hex: string;
+  seal_text: string;
+}): Promise<{ branding: CertBranding }> {
+  return apiFetch('/api/admin/certs/branding', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export interface CertEvent {
+  id: number;
+  cert_code: string;
+  action: 'revoked' | 'reinstated';
+  reason: string;
+  actor_name: string;
+  created_at: string;
+}
+
+export function fetchCertEvents(): Promise<{ events: CertEvent[] }> {
+  return apiFetch('/api/admin/certs/events');
+}
+
+export function updateCertStatusWithReason(
+  certCode: string,
+  status: 'valid' | 'revoked',
+  reason: string
+): Promise<{ ok: boolean; status: string }> {
+  return apiFetch(`/api/admin/certs/${encodeURIComponent(certCode)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, reason }),
+  });
+}
+
+export interface ModerationReport {
+  id: number;
+  content_type: 'comment' | 'peer_review' | 'submission' | 'announcement';
+  content_id: string;
+  excerpt: string;
+  reporter_name: string;
+  reason: string;
+  status: 'open' | 'hidden' | 'dismissed';
+  resolution_note: string;
+  resolved_by: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export function fetchModerationReports(status: 'open' | 'all' = 'all'): Promise<{ reports: ModerationReport[] }> {
+  return apiFetch(`/api/admin/moderation?status=${status}`);
+}
+
+export function resolveModerationReport(
+  id: number,
+  status: 'hidden' | 'dismissed',
+  resolution_note: string
+): Promise<{ ok: boolean; status: string }> {
+  return apiFetch(`/api/admin/moderation/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status, resolution_note }),
+  });
+}

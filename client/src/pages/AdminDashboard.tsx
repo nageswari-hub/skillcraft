@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History, RotateCcw } from 'lucide-react';
+import { Tag, DollarSign, Users, Award, ShieldAlert, CheckCircle, Plus, ExternalLink, History, RotateCcw, Flag } from 'lucide-react';
 import { apiFetch, formatDate, formatUSD, User } from '../lib/api';
 import { AdminHealthBadge } from '../features/admin/AdminHealthBadge';
 import { AuditLogsTab } from '../features/admin/AuditLogsTab';
@@ -13,6 +13,10 @@ import { PromoRedemptionsDrawer } from '../features/admin/PromoRedemptionsDrawer
 import { RefundsTab } from '../features/admin/RefundsTab';
 import { FeeTiersPanel } from '../features/admin/FeeTiersPanel';
 import { PayoutRequestsTable } from '../features/admin/PayoutRequestsTable';
+import { ReconciliationLedgerPanel } from '../features/admin/ReconciliationLedgerPanel';
+import { CertBrandingPanel } from '../features/admin/CertBrandingPanel';
+import { CertRegistryPanel } from '../features/admin/CertRegistryPanel';
+import { ModerationTab } from '../features/admin/ModerationTab';
 
 interface PromoCode {
   id: number;
@@ -86,7 +90,7 @@ interface Props {
 }
 
 export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
-  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit' | 'refunds'>('payouts');
+  const [tab, setTab] = useState<'payouts' | 'promos' | 'cohorts' | 'certs' | 'users' | 'audit' | 'refunds' | 'moderation'>('payouts');
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [instructorSummaries, setInstructorSummaries] = useState<InstructorSummary[]>([]);
@@ -253,6 +257,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
           { id: 'certs', label: 'Certificate Registry', icon: Award },
           { id: 'users', label: 'Users & Roles', icon: Users },
           { id: 'refunds', label: 'Refunds & Clawbacks', icon: RotateCcw },
+          { id: 'moderation', label: 'Moderation', icon: Flag },
           { id: 'audit', label: 'Audit Trail', icon: History },
         ].map((t) => {
           const Icon = t.icon;
@@ -312,6 +317,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
             onRefresh={loadAll}
           />
           <FeeTiersPanel instructors={instructorSummaries} courses={courses} />
+          <ReconciliationLedgerPanel />
         </div>
       )}
 
@@ -455,53 +461,9 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
 
       {/* TAB 4: Certificate Registry */}
       {tab === 'certs' && (
-        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-6 py-3">Cert ID</th>
-                <th className="px-6 py-3">Student</th>
-                <th className="px-6 py-3">Course & Cohort</th>
-                <th className="px-6 py-3">Score</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {certs.map((c) => (
-                <tr key={c.cert_code}>
-                  <td className="px-6 py-3 font-mono font-bold text-indigo-700">
-                    <Link to={`/verify/${c.cert_code}`} className="inline-flex items-center gap-1 hover:underline">
-                      {c.cert_code} <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </td>
-                  <td className="px-6 py-3 font-semibold">{c.student_name}</td>
-                  <td className="px-6 py-3 text-slate-600">
-                    {c.course_title} · {c.cohort_title}
-                  </td>
-                  <td className="px-6 py-3">{c.completion_score}/100</td>
-                  <td className="px-6 py-3">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ${
-                        c.status === 'valid' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                      }`}
-                    >
-                      {c.status}
-                    </span>
-                  </td>
-                  <td className="px-6 py-3 text-right">
-                    <button
-                      onClick={() => handleToggleCertStatus(c.cert_code, c.status === 'valid' ? 'revoked' : 'valid')}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold cursor-pointer"
-                    >
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      {c.status === 'valid' ? 'Revoke' : 'Reinstate'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-4">
+          <CertBrandingPanel />
+          <CertRegistryPanel certs={certs} onUpdated={loadAll} />
         </div>
       )}
 
@@ -516,6 +478,7 @@ export const AdminDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       {/* TAB 6: Immutable Audit Trail */}
       {tab === 'audit' && <AuditLogsTab />}
       {tab === 'refunds' && <RefundsTab />}
+      {tab === 'moderation' && <ModerationTab />}
       <PromoRedemptionsDrawer promoId={redemptionPromoId} onClose={() => setRedemptionPromoId(null)} />
     </div>
   );

@@ -1,4 +1,4 @@
-import { apiFetch } from '../../lib/api';
+import { apiFetch, getStoredAuth } from '../../lib/api';
 
 export function updateModuleSchedule(courseId: number, changes: { moduleIds?: number[]; shiftDays?: number }) {
   return apiFetch<{ ok: boolean }>(`/api/instructor/courses/${courseId}/reorder`, {
@@ -25,4 +25,223 @@ export interface DripPreview {
 
 export function fetchDripPreview(cohortId: number, signal: AbortSignal) {
   return apiFetch<DripPreview>(`/api/instructor/cohorts/${cohortId}/drip-preview`, { signal });
+}
+
+export interface CourseMeta {
+  syllabus: string;
+  learning_outcomes: string;
+  prerequisites: string;
+}
+
+export function fetchCourseMeta(id: number) {
+  return apiFetch<CourseMeta>(`/api/instructor/courses/${id}/meta`);
+}
+
+export function saveCourseMeta(id: number, { syllabus, learning_outcomes, prerequisites }: CourseMeta) {
+  return apiFetch<CourseMeta>(`/api/instructor/courses/${id}/meta`, {
+    method: 'PUT',
+    body: JSON.stringify({ syllabus, learning_outcomes, prerequisites }),
+  });
+}
+
+export function cloneCourse(id: number) {
+  return apiFetch<{ courseId: number; title: string }>(`/api/instructor/courses/${id}/clone`, { method: 'POST' });
+}
+
+export function updateDraft(id: number, title: string, description: string) {
+  return apiFetch(`/api/instructor/courses/${id}/draft`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title, description }),
+  });
+}
+
+export interface CohortBatch {
+  courseId: number;
+  startDate: string;
+  count: number;
+  capacity: number;
+  frequency: 'monthly' | 'biweekly';
+}
+
+export function requestCohortBatch(batch: CohortBatch, preview: boolean) {
+  return apiFetch<{
+    cohorts: Array<{ title: string; start_date: string; end_date: string }>;
+    price_cents: number;
+    schedule_label: string;
+  }>('/api/instructor/cohorts/batch', { method: 'POST', body: JSON.stringify({ ...batch, preview }) });
+}
+
+export interface CohortWaitlist {
+  capacity: number;
+  enrolled: number;
+  availableSeats: number;
+  completed: boolean;
+  waitlistCount: number | null;
+  students: Array<{ studentId: number; name: string; position: number; registeredAt: string }> | null;
+}
+
+export function fetchWaitlist(id: number, signal: AbortSignal) {
+  return apiFetch<CohortWaitlist>(`/api/instructor/cohorts/${id}/promote-waitlist`, { signal });
+}
+
+export function admitStudent(id: number, studentId: number, confirmedCapacity?: number) {
+  return apiFetch<{ enrollmentId: number }>(`/api/instructor/cohorts/${id}/promote-waitlist`, {
+    method: 'POST',
+    body: JSON.stringify({ studentId, overrideCapacity: confirmedCapacity !== undefined, confirmedCapacity }),
+  });
+}
+
+export interface ResourceInput {
+  title: string;
+  resource_type: 'recording' | 'slides';
+  url: string;
+}
+
+export interface SessionResource extends ResourceInput {
+  id: number;
+  session_id: number;
+  created_at: string;
+}
+
+const resourcePath = (sessionId: number) => `/api/instructor/sessions/${sessionId}/resources`;
+
+export function fetchResources(sessionId: number, signal: AbortSignal) {
+  return apiFetch<{ resources: SessionResource[] }>(resourcePath(sessionId), { signal });
+}
+
+export function saveResource(sessionId: number, input: ResourceInput, id?: number) {
+  return apiFetch<{ resource: SessionResource }>(resourcePath(sessionId) + (id ? `/${id}` : ''), {
+    method: id ? 'PUT' : 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteResource(sessionId: number, id: number) {
+  return apiFetch(resourcePath(sessionId) + `/${id}`, { method: 'DELETE' });
+}
+
+export function rotateCheckinCode(sessionId: number) {
+  return apiFetch<{ checkin_code: string; checkin_rotated_at: string }>(
+    `/api/instructor/sessions/${sessionId}/rotate-code`,
+    { method: 'POST' }
+  );
+}
+
+export interface PollInput {
+  type: 'multiple_choice' | 'pulse';
+  question: string;
+  options: string[];
+}
+
+export interface WorkshopPoll extends Omit<PollInput, 'options'> {
+  id: number;
+  status: 'draft' | 'active' | 'closed';
+  totalVotes: number;
+  participation: number;
+  options: Array<{ label: string; count: number; percentage: number }>;
+}
+
+const pollPath = (id: number) => `/api/instructor/sessions/${id}/polls`;
+
+export function fetchPolls(id: number, signal: AbortSignal) {
+  return apiFetch<{ polls: WorkshopPoll[]; eligible: number }>(pollPath(id), { signal });
+}
+
+export function createPoll(id: number, poll: PollInput) {
+  return apiFetch(pollPath(id), { method: 'POST', body: JSON.stringify(poll) });
+}
+
+export function changePoll(id: number, pollId: number, action: 'launch' | 'close') {
+  return apiFetch(`${pollPath(id)}/${pollId}/${action}`, { method: 'POST' });
+}
+
+export interface WorkshopQuestion {
+  id: number;
+  studentName: string;
+  question: string;
+  createdAt: string;
+  pinned: boolean;
+  answered: boolean;
+}
+
+export function fetchWorkshopQA(id: number, signal: AbortSignal) {
+  return apiFetch<{ questions: WorkshopQuestion[]; pendingCount: number; linked: boolean }>(
+    `/api/instructor/sessions/${id}/qa`, { signal }
+  );
+}
+
+export function moderateQuestion(id: number, questionId: number, change: { pinned?: boolean; answered?: boolean }) {
+  return apiFetch<{ questionId: number; pinned: boolean; answered: boolean }>(
+    `/api/instructor/sessions/${id}/qa`, { method: 'PATCH', body: JSON.stringify({ questionId, ...change }) }
+  );
+}
+
+export async function downloadAttendance(sessionId: number) {
+  const { token } = getStoredAuth();
+  if (!token) throw new Error('Sign in to download attendance.');
+  const response = await fetch(`/api/instructor/sessions/${sessionId}/export.csv`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok || !response.headers.get('content-type')?.includes('text/csv')) {
+    throw new Error('Could not export attendance. Please retry.');
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `attendance-${sessionId}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export interface AtRiskReport {
+  cohortId: number;
+  total: number;
+  students: Array<{
+    studentId: number;
+    name: string;
+    progressPct: number;
+    missedSessions: number;
+    incompleteModules: number;
+  }>;
+}
+
+export function fetchAtRisk(id: number, signal: AbortSignal) {
+  return apiFetch<AtRiskReport>(`/api/instructor/cohorts/${id}/at-risk`, { signal });
+}
+
+export interface AnnouncementInput {
+  title: string;
+  message: string;
+  pinned: boolean;
+}
+
+export interface Announcement extends AnnouncementInput {
+  id: number;
+  cohort_id: number;
+  instructor_id: number;
+  created_at: string;
+}
+
+const announcementPath = (id: number) => `/api/instructor/cohorts/${id}/announcements`;
+
+export function fetchAnnouncements(id: number, signal: AbortSignal) {
+  return apiFetch<{ announcements: Announcement[] }>(announcementPath(id), { signal });
+}
+
+export function postAnnouncement(id: number, input: AnnouncementInput) {
+  return apiFetch<{ announcement: Announcement }>(announcementPath(id), {
+    method: 'POST', body: JSON.stringify(input),
+  });
+}
+
+export function editAnnouncement(id: number, postId: number, changes: Partial<AnnouncementInput>) {
+  return apiFetch<{ announcement: Announcement }>(`${announcementPath(id)}/${postId}`, {
+    method: 'PATCH', body: JSON.stringify(changes),
+  });
+}
+
+export function deleteAnnouncement(id: number, postId: number) {
+  return apiFetch(`${announcementPath(id)}/${postId}`, { method: 'DELETE' });
 }

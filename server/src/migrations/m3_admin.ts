@@ -134,4 +134,70 @@ export function runAdminMigrations(db: DatabaseSync): void {
     insFt.run('default', 0, 'Standard Platform Split', 15, 'Sophia Chen');
     insFt.run('instructor', 3, 'Founding Partner Tier', 10, 'Sophia Chen');
   }
+
+  // PR #13: Payout Hold & Compliance Flagging
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_payout_holds (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      payout_id INTEGER NOT NULL UNIQUE,
+      on_hold INTEGER NOT NULL DEFAULT 1,
+      reason TEXT NOT NULL DEFAULT '',
+      flagged_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  // PR #15: Certificate Branding & Seal Settings
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_cert_branding (
+      id INTEGER PRIMARY KEY CHECK(id = 1),
+      issuer_title TEXT NOT NULL,
+      signatory_name TEXT NOT NULL,
+      signatory_role TEXT NOT NULL,
+      accent_hex TEXT NOT NULL DEFAULT '#4f46e5',
+      seal_text TEXT NOT NULL DEFAULT 'VERIFIED COHORT CREDENTIAL',
+      updated_by TEXT NOT NULL DEFAULT '',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+    INSERT OR IGNORE INTO admin_cert_branding (id, issuer_title, signatory_name, signatory_role, accent_hex, seal_text, updated_by)
+    VALUES (1, 'SKILLCRAFT · COHORT-BASED LEARNING LMS', 'Sophia Chen', 'Director of Academic Standards', '#4f46e5', 'OFFICIAL VERIFIED CREDENTIAL', 'Sophia Chen');
+  `);
+
+  // PR #16: Reason-Tracked Certificate Revocation
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_cert_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cert_code TEXT NOT NULL,
+      action TEXT NOT NULL CHECK(action IN ('revoked', 'reinstated')),
+      reason TEXT NOT NULL,
+      actor_name TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  // PR #17: Content Moderation & Reports Queue
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS admin_moderation_reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      content_type TEXT NOT NULL CHECK(content_type IN ('comment', 'peer_review', 'submission', 'announcement')),
+      content_id TEXT NOT NULL,
+      excerpt TEXT NOT NULL,
+      reporter_name TEXT NOT NULL,
+      reason TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'hidden', 'dismissed')),
+      resolution_note TEXT NOT NULL DEFAULT '',
+      resolved_by TEXT NOT NULL DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      resolved_at TEXT
+    );
+  `);
+
+  const modCnt = (db.prepare('SELECT COUNT(*) as cnt FROM admin_moderation_reports').get() as { cnt: number }).cnt;
+  if (modCnt === 0) {
+    const insMod = db.prepare(
+      'INSERT INTO admin_moderation_reports (content_type, content_id, excerpt, reporter_name, reason, status) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    insMod.run('peer_review', '4', 'Short low-effort review link spam in Cohort #4.', 'Priya Nair', 'Spam / off-topic link', 'open');
+    insMod.run('comment', '12', 'Posted promotional discount URL inside Week 2 thread.', 'Rohan Kulkarni', 'Unsolicited self-promotion', 'open');
+  }
 }
