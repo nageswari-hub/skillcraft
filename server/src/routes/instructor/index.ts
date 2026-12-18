@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
 import taxProfileRoutes from './taxProfile.js';
+import profileRoutes from './profile.js';
 import teachingAssistants, { courseAccess } from './teachingAssistants.js';
 import certificateRoutes from './batchCertificates.js';
 import statementRoutes from './payoutStatement.js';
@@ -35,6 +36,7 @@ router.use(requireAuth);
 router.use('/sessions/:id/polls', pollRoutes);
 router.post('/sessions/:id/ratings', requireRole('student'), submitRating);
 router.use(requireRole('instructor'));
+router.use('/profile', profileRoutes);
 router.get('/sessions/:id/feedback-summary', feedbackSummary);
 router.use(teachingAssistants);
 
