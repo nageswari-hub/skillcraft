@@ -1,3 +1,4 @@
+import { PageControls, usePages } from '../features/instructor/PageControls';
 import { TaxProfileCard } from '../features/instructor/payouts/TaxProfileCard';
 import { StatementButton } from '../features/instructor/payouts/StatementButton';
 import { PayoutMethodSettings } from '../features/instructor/payouts/PayoutMethodSettings';
@@ -214,7 +215,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     status: 'live' as 'scheduled' | 'live',
   });
   const [qrModal, setQrModal] = useState<{ title: string; code: string; qrDataUrl: string } | null>(null);
-  const [activeRoster, setActiveRoster] = useState<{ sessionId: number; title: string; rows: RosterStudent[] } | null>(
+  const [activeRoster, setActiveRoster] = useState<{ sessionId: number; title: string } | null>(
     null
   );
   const [gradeForm, setGradeForm] = useState<Record<number, { score: number; feedback: string }>>({});
@@ -232,16 +233,14 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
   const loadAll = async () => {
     try {
-      const [cRes, sRes, aRes, pRes] = await Promise.all([
+      const [cRes, sRes, pRes] = await Promise.all([
         apiFetch<{ courses: Course[] }>('/api/courses'),
         apiFetch<{ sessions: Session[] }>('/api/sessions'),
-        apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
         apiFetch<{ summary?: PayoutSummary; payouts: Payout[] }>('/api/payouts'),
       ]);
       const mine = user?.role === 'admin' ? cRes.courses : cRes.courses.filter((c) => c.instructor_id === user?.id);
       setCourses(mine);
       setSessions(sRes.sessions);
-      setAssignments(aRes.assignments);
       if (pRes.summary) setPayoutSummary(pRes.summary);
       setPayouts(pRes.payouts);
 
@@ -269,26 +268,28 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
 
   useEffect(() => {
     if (user && isInstructorOrAdmin) {
-      void loadAll();
+      const timer = setTimeout(() => void loadAll(), 0);
+      return () => clearTimeout(timer);
     }
   }, [user?.id, user?.role]);
 
-  if (!user || !isInstructorOrAdmin) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-        <h2 className="text-xl font-bold text-slate-900">Instructor Studio Dashboard</h2>
-        <p className="text-sm text-slate-600 max-w-md mx-auto">
-          Switch to the Instructor role to build courses & drip schedules, host live workshop check-ins, grade assignments, and request revenue payouts.
-        </p>
-        <button
-          onClick={() => onSwitchRole('instructor')}
-          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
-        >
-          Switch to Demo Instructor (Elena Rostova)
-        </button>
-      </div>
-    );
-  }
+  const [assignmentRevision, refreshAssignments] = React.useReducer(n => n + 1, 0);
+  const [assignmentLoading, setAssignmentLoading] = useState(false);
+  const [assignmentError, setAssignmentError] = useState('');
+  useEffect(() => {
+    if (tab !== 'reviews' || !isInstructorOrAdmin) return;
+    const controller = new AbortController();
+    const path = user?.role === 'instructor' ? '/api/instructor/assignments' : '/api/assignments';
+    setAssignmentLoading(true);
+    setAssignmentError('');
+    const timer = setTimeout(() => {
+      apiFetch<{ assignments: Assignment[] }>(path, { signal: controller.signal })
+        .then(data => { if (!controller.signal.aborted) setAssignments(data.assignments); })
+        .catch(err => { if (!controller.signal.aborted) setAssignmentError(err.message); })
+        .finally(() => { if (!controller.signal.aborted) setAssignmentLoading(false); });
+    }, 0);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [tab, user?.id, user?.role, assignmentRevision, isInstructorOrAdmin]);
 
   const [copying, setCopying] = useState<number | null>(null);
   const [editingDraft, setEditingDraft] = useState<number | null>(null);
@@ -457,17 +458,24 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
   const rosterPath = (id: number) => user?.role === 'instructor'
     ? `/api/instructor/sessions/${id}/roster` : `/api/sessions/${id}/roster`;
 
-  const openRoster = async (s: Session) => {
-    setRosterBusy(true);
+  const rosterPage = usePages<{
+    roster: RosterStudent[];
+    summary?: { present: number; absent: number; excused: number; enrolled: number };
+  }>(activeRoster ? rosterPath(activeRoster.sessionId) : undefined);
+  const rosterRows = rosterPage.data?.roster ?? [];
+  useEffect(() => {
+    const data = rosterPage.data;
+    if (!data || !activeRoster) return;
+    const attended = data.summary?.present ?? data.roster.filter(r => r.attendance_status === 'present').length;
+    const enrolled = data.summary?.enrolled ?? data.roster.length;
+    setSessions(current => current.map(s => s.id === activeRoster.sessionId
+      ? { ...s, attended_count: attended, enrolled_count: enrolled } : s));
+  }, [rosterPage.data, activeRoster]);
+
+  const openRoster = (s: Session) => {
+    rosterPage.reset();
     setRosterNotice(null);
-    try {
-      const res = await apiFetch<{ roster: RosterStudent[] }>(rosterPath(s.id));
-      setActiveRoster({ sessionId: s.id, title: s.title, rows: res.roster });
-    } catch (err) {
-      setBanner({ type: 'err', text: (err as Error).message });
-    } finally {
-      setRosterBusy(false);
-    }
+    setActiveRoster({ sessionId: s.id, title: s.title });
   };
 
   const rosterAction = async (action: 'export' | 'manual' | 'excused', row?: RosterStudent) => {
@@ -482,9 +490,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
         return;
       }
       if (!row) return;
-      let result: { roster: RosterStudent[] };
       if (action === 'excused') {
-        result = await apiFetch(`/api/instructor/sessions/${sessionId}/excused`, {
+        await apiFetch(`/api/instructor/sessions/${sessionId}/excused?compact=true`, {
           method: 'PATCH',
           body: JSON.stringify({ studentId: row.student_id, excused: row.attendance_status !== 'excused' }),
         });
@@ -493,13 +500,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           method: 'POST',
           body: JSON.stringify({ student_id: row.student_id, present: row.attendance_status !== 'present' }),
         });
-        result = await apiFetch(rosterPath(sessionId));
       }
-      setActiveRoster({ ...activeRoster, rows: result.roster });
-      setSessions(current => current.map(s => s.id === sessionId ? {
-        ...s, attended_count: result.roster.filter(r => r.attendance_status === 'present').length,
-        enrolled_count: result.roster.length,
-      } : s));
+      rosterPage.refresh();
       setRosterNotice({ error: false, text: `Attendance updated for ${row.name}.` });
     } catch (err) {
       setRosterNotice({ error: true, text: (err as Error).message });
@@ -508,18 +510,23 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
-  const handleGradeSubmission = async (submissionId: number) => {
-    const g = gradeForm[submissionId];
-    if (!g) return;
+  const handleGradeSubmission = async (sub: Assignment['submissions'][number], refresh: () => void) => {
+    const submissionId = sub.id;
+    const g = gradeForm[submissionId] ?? { score: sub.instructor_score ?? 92, feedback: sub.instructor_feedback ?? '' };
+    if (pending.current.has('grade-' + submissionId)) return;
+    pending.current.add('grade-' + submissionId);
     try {
       await apiFetch(`/api/assignments/submissions/${submissionId}/review`, {
         method: 'POST',
         body: JSON.stringify({ score: g.score, feedback: g.feedback }),
       });
-      setBanner({ type: 'ok', text: 'Submission graded and student notified!' });
-      await loadAll();
+      setBanner({ type: 'ok', text: 'Grade saved.' });
+      if (user?.role === 'instructor') refresh();
+      else refreshAssignments();
     } catch (err) {
       setBanner({ type: 'err', text: (err as Error).message });
+    } finally {
+      pending.current.delete('grade-' + submissionId);
     }
   };
 
@@ -548,7 +555,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
       setPendingAssignment(undefined);
       setCriteria([]);
       setNewAssignment({ ...newAssignment, title: '', description: '' });
-      await loadAll();
+      refreshAssignments();
     } catch (err) {
       if (id) setPendingAssignment(id);
       showError('assignment', (err as Error).message);
@@ -573,7 +580,27 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
     }
   };
 
-  const allCohorts = courses.flatMap((c) => c.cohorts.map((ch) => ({ ...ch, courseTitle: c.title })));
+  const allCohorts = React.useMemo(() =>
+    courses.flatMap(c => c.cohorts.map(ch => ({ ...ch, courseTitle: c.title }))), [courses]);
+
+  if (!user || !isInstructorOrAdmin) {
+    return (
+      <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
+        <h2 className="text-xl font-bold text-slate-900">Instructor Studio Dashboard</h2>
+        <p className="text-sm text-slate-600 max-w-md mx-auto">
+          Switch to the Instructor role to build courses & drip schedules, host live workshop check-ins, grade assignments, and request revenue payouts.
+        </p>
+        <button
+          onClick={() => onSwitchRole('instructor')}
+          className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold cursor-pointer"
+        >
+          Switch to Demo Instructor (Elena Rostova)
+        </button>
+      </div>
+    );
+  }
+
+
 
   return (
     <div className="space-y-6">
@@ -1218,7 +1245,10 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
             {inlineError('assignment')}
           </form>
 
-          {assignments.map((a) => (
+          {assignmentLoading && <p role="status">Loading assignments...</p>}
+          {assignmentError && <p role="alert" className="text-rose-700">{assignmentError} <button onClick={refreshAssignments}>Retry</button></p>}
+          {!assignmentLoading && !assignmentError && !assignments.length && <p>No assignments yet.</p>}
+          {!assignmentLoading && !assignmentError && assignments.map((a) => (
             <div key={a.id} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
               <div>
                 <div className="text-xs font-semibold text-indigo-600 uppercase">
@@ -1230,8 +1260,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
               {user?.role === 'instructor' && <AssignmentRubric assignmentId={a.id} />}
               {user?.role === 'instructor' && <PeerReviewMatcher assignmentId={a.id} />}
               <div className="space-y-3">
-                <DuplicateCheck assignmentId={a.id} submissions={a.submissions} enabled={user?.role === 'instructor'}>
-                  {(sub, flagged) => (
+                <DuplicateCheck assignmentId={a.id} submissions={a.submissions ?? []} enabled={user?.role === 'instructor'}>
+                  {(sub, flagged, refresh) => (
                     <div key={sub.id} className={`rounded-xl border p-4 space-y-3 ${flagged ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50/50'}`}>
                       {flagged && <span className="inline-block rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">Matching URL &middot; Review suggested</span>}
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1254,7 +1284,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                               return next;
                             });
                             setBanner({ type: 'ok', text: `Saved ${score}/100 for ${sub.student_name}.` });
-                            void loadAll();
+                            refresh();
                           }} />
                         )}
                         <span
@@ -1306,7 +1336,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                           className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                         />
                         <button
-                          onClick={() => handleGradeSubmission(sub.id)}
+                          onClick={() => handleGradeSubmission(sub, refresh)}
                           className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
                         >
                           Save Grade
@@ -1471,7 +1501,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
               {(['present', 'absent', 'excused'] as const).map(status => (
                 <span key={status} className="capitalize text-slate-600">
-                  {status} {activeRoster.rows.filter(r => (r.attendance_status ?? 'absent') === status).length}
+                  {status} {rosterPage.data?.summary?.[status] ?? rosterRows.filter(r => (r.attendance_status ?? 'absent') === status).length}
                 </span>
               ))}
               {user?.role === 'instructor' && (
@@ -1479,13 +1509,17 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
                   className="ml-auto rounded-lg bg-indigo-600 px-3 py-2 text-white disabled:opacity-50">Export CSV</button>
               )}
             </div>
+            {user?.role === 'instructor' && <PageControls label="roster" controls={rosterPage.controls}
+              statuses={['present', 'absent', 'excused']} disabled={rosterBusy} />}
+            {rosterPage.loading && <p role="status">Loading roster...</p>}
+            {rosterPage.error && <p role="alert" className="text-rose-700">{rosterPage.error} <button onClick={rosterPage.refresh}>Retry</button></p>}
             {rosterBusy && <p role="status" className="text-xs text-slate-500">Working...</p>}
             {rosterNotice && <p role="status" className={`text-xs ${rosterNotice.error ? 'text-rose-700' : 'text-emerald-700'}`}>
               {rosterNotice.text}
             </p>}
             <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-              {!activeRoster.rows.length && <p className="text-sm text-slate-500">No enrolled students.</p>}
-              {activeRoster.rows.map(r => {
+              {rosterPage.data && !rosterRows.length && <p className="text-sm text-slate-500">No students match this view.</p>}
+              {rosterRows.map(r => {
                 const present = r.attendance_status === 'present';
                 const excused = r.attendance_status === 'excused';
                 return (

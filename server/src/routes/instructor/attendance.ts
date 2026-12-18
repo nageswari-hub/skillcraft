@@ -1,5 +1,6 @@
 import { Router, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
+import { invalid, pageQuery, pagination } from './validation.js';
 import { courseAccess } from './teachingAssistants.js';
 import { db } from '../../db.js';
 import type { AuthRequest } from '../../middleware/auth.js';
@@ -29,8 +30,8 @@ function requireOwner(req: AuthRequest, res: Response, next: NextFunction) {
   next();
 }
 
-function roster(id: number) {
-  return db.prepare(`
+const rosterQuery = pageQuery.extend({ status: z.enum(['present', 'absent', 'excused']).optional() });
+const rosterSql = `
     SELECT u.id AS student_id, u.name, u.email, u.avatar_initials, a.method,
       CASE WHEN a.status = 'present' THEN a.checked_in_at END AS checked_in_at,
       CASE WHEN a.status = 'present' THEN 'present'
@@ -41,12 +42,32 @@ function roster(id: number) {
     JOIN users u ON u.id = e.student_id
     LEFT JOIN attendance a ON a.session_id = s.id AND a.student_id = u.id
     LEFT JOIN instructor_attendance_overrides o ON o.session_id = s.id AND o.student_id = u.id
-    WHERE s.id = ? ORDER BY u.name, u.id
-  `).all(id);
-}
+    WHERE s.id = ?`;
+const fullRoster = (id: number) => db.prepare(rosterSql + ' ORDER BY name, student_id').all(id);
 
 router.get('/sessions/:id/roster', requireOwner, (req, res) => {
-  res.json({ roster: roster(Number(req.params.id)) });
+  const parsed = rosterQuery.safeParse(req.query);
+  if (!parsed.success) {
+    invalid(res, parsed.error);
+    return;
+  }
+  const id = Number(req.params.id);
+  const { search, status } = parsed.data;
+  const args = [search, search, status ?? '', status ?? ''];
+  const matches = `(instr(lower(name), lower(?)) OR instr(lower(email), lower(?)))
+    AND (? = '' OR attendance_status = ?)`;
+  const counts = db.prepare(`
+    SELECT COUNT(*) enrolled, COUNT(*) FILTER (WHERE ${matches}) total,
+      COUNT(*) FILTER (WHERE attendance_status = 'present') present,
+      COUNT(*) FILTER (WHERE attendance_status = 'excused') excused,
+      COUNT(*) FILTER (WHERE attendance_status = 'absent') absent
+    FROM (${rosterSql})
+  `).get(...args, id)!;
+  const meta = pagination(parsed.data, Number(counts.total));
+  const roster = db.prepare(`
+    SELECT * FROM (${rosterSql}) WHERE ${matches} ORDER BY name, student_id LIMIT ? OFFSET ?
+  `).all(id, ...args, meta.limit, (meta.page - 1) * meta.limit);
+  res.json({ roster, pagination: meta, summary: counts });
 });
 
 router.patch('/sessions/:id/excused', requireOwner, (req, res) => {
@@ -71,7 +92,7 @@ router.patch('/sessions/:id/excused', requireOwner, (req, res) => {
     res.status(409).json({ error: 'Only absent, enrolled students can be excused. Reopen the roster to refresh.' });
     return;
   }
-  res.json({ roster: roster(id) });
+  res.json(req.query.compact === 'true' ? { ok: true } : { roster: fullRoster(id) });
 });
 
 function csvCell(value: unknown) {
@@ -83,7 +104,7 @@ function csvCell(value: unknown) {
 
 router.get('/sessions/:id/export.csv', requireOwner, (req, res) => {
   const id = Number(req.params.id);
-  const lines = roster(id).map(row =>
+  const lines = fullRoster(id).map(row =>
     [row.name, row.student_id, row.attendance_status, row.checked_in_at].map(csvCell).join(',')
   );
   lines.unshift('Student Name,Student ID,Attendance Status,Check-in Time (UTC)');
