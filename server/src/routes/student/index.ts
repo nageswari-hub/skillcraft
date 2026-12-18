@@ -11,6 +11,7 @@ import sessionBookmarksRoutes from './sessionBookmarks.js';
 import assignmentDraftRoutes from './assignmentDrafts.js';
 import submissionLinksRoutes from './submissionLinks.js';
 import peerQueueRoutes from './peerQueue.js';
+import reviewVotesRoutes from './reviewVotes.js';
 
 const router = Router();
 
@@ -37,5 +38,6 @@ router.use('/sessions', sessionBookmarksRoutes);
 router.use('/assignment-drafts', assignmentDraftRoutes);
 router.use('/submission-links', submissionLinksRoutes);
 router.use('/peer-queue', peerQueueRoutes);
+router.use('/review-votes', reviewVotesRoutes);
 
 export default router;

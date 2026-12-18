@@ -126,5 +126,15 @@ export function runStudentMigrations(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_student_peer_rubrics_reviewer
       ON student_peer_rubrics(reviewer_id, submission_id);
+
+    CREATE TABLE IF NOT EXISTS student_review_votes (
+      review_id INTEGER NOT NULL REFERENCES peer_reviews(id) ON DELETE CASCADE,
+      voter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY(review_id, voter_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_student_review_votes_voter
+      ON student_review_votes(voter_id, review_id);
   `);
 }

@@ -52,6 +52,24 @@ export function fetchStudentPeerQueue(): Promise<{ queue: StudentPeerQueueItem[]
   return apiFetch<{ queue: StudentPeerQueueItem[] }>('/api/student/peer-queue');
 }
 
+export interface StudentReviewVote {
+  review_id: number;
+  helpful_count: number;
+  voted: boolean;
+}
+
+export function fetchStudentReviewVotes(): Promise<{ votes: StudentReviewVote[] }> {
+  return apiFetch<{ votes: StudentReviewVote[] }>('/api/student/review-votes');
+}
+
+export function toggleStudentReviewVote(
+  reviewId: number
+): Promise<StudentReviewVote> {
+  return apiFetch<StudentReviewVote>(`/api/student/review-votes/${reviewId}`, {
+    method: 'POST',
+  });
+}
+
 export interface StudentSessionBookmark {
   id: number;
   session_id: number;

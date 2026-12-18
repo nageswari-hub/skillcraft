@@ -11,6 +11,7 @@ import {
   Download,
   ExternalLink,
   MessageSquarePlus,
+  ThumbsUp,
   ShoppingBag,
   Sparkles,
   Calendar,
@@ -29,16 +30,19 @@ import {
   deleteStudentAssignmentDraft,
   fetchStudentAssignmentDrafts,
   fetchStudentPeerQueue,
+  fetchStudentReviewVotes,
   fetchStudentSubmissionLinks,
   fetchStudentRsvps,
   notifyStudentActivityChanged,
   replaceStudentSubmissionLinks,
   saveStudentAssignmentDraft,
+  toggleStudentReviewVote,
   updateStudentRsvp,
 } from '../features/student/api';
 import type {
   StudentAssignmentDraft,
   StudentPeerQueueItem,
+  StudentReviewVote,
   StudentSubmissionLink,
 } from '../features/student/api';
 import type { StudentSessionRsvp } from '../features/student/api';
@@ -208,6 +212,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [peerQueue, setPeerQueue] = useState<StudentPeerQueueItem[]>([]);
   const [guidedReview, setGuidedReview] = useState<StudentPeerQueueItem | null>(null);
   const [peerReviewSubmitting, setPeerReviewSubmitting] = useState(false);
+  const [reviewVotes, setReviewVotes] = useState<Record<number, StudentReviewVote>>({});
+  const [voteSaving, setVoteSaving] = useState<number | null>(null);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [catalog, setCatalog] = useState<CatalogCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -246,7 +252,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes, draftRes, linkRes, queueRes, voteRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
@@ -256,11 +262,13 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         fetchStudentAssignmentDrafts(),
         fetchStudentSubmissionLinks(),
         fetchStudentPeerQueue(),
+        fetchStudentReviewVotes(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
       setAssignments(asgRes.assignments);
       setPeerQueue(queueRes.queue);
+      setReviewVotes(Object.fromEntries(voteRes.votes.map((vote) => [vote.review_id, vote])));
       setCertificates(certRes.certificates);
       setCatalog(catRes.courses);
       setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
@@ -522,6 +530,18 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
         feedback,
       },
     }));
+  };
+
+  const handleReviewVote = async (reviewId: number) => {
+    setVoteSaving(reviewId);
+    try {
+      const vote = await toggleStudentReviewVote(reviewId);
+      setReviewVotes((current) => ({ ...current, [reviewId]: vote }));
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setVoteSaving(null);
+    }
   };
 
   const handleClaimCertificate = async (enrollmentId: number) => {
@@ -1116,6 +1136,43 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                           <div className="mt-2 p-3 rounded-lg bg-white border border-emerald-200 text-xs text-slate-700">
                             <strong className="text-emerald-700">Instructor Feedback: </strong>
                             {a.my_submission.instructor_feedback}
+                          </div>
+                        )}
+                        {a.my_submission.peer_reviews.length > 0 && (
+                          <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+                            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                              Peer feedback received
+                            </div>
+                            {a.my_submission.peer_reviews.map((review) => {
+                              const vote = reviewVotes[review.id];
+                              const helpfulCount = vote?.helpful_count ?? 0;
+                              const hasVoted = vote?.voted ?? false;
+                              return (
+                                <div key={review.id} className="rounded-xl border border-slate-200 bg-white p-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-semibold text-slate-800">
+                                      {review.reviewer_name} · {review.rating}/5 · {review.score}/100
+                                    </span>
+                                    <button
+                                      type="button"
+                                      aria-pressed={hasVoted}
+                                      aria-label={`${hasVoted ? 'Remove helpful vote' : 'Mark review helpful'} (${helpfulCount} helpful votes)`}
+                                      disabled={voteSaving === review.id}
+                                      onClick={() => void handleReviewVote(review.id)}
+                                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold disabled:opacity-50 ${
+                                        hasVoted
+                                          ? 'bg-indigo-100 text-indigo-800'
+                                          : 'bg-slate-100 text-slate-700 hover:bg-indigo-50'
+                                      }`}
+                                    >
+                                      <ThumbsUp className="h-3.5 w-3.5" />
+                                      Helpful · {helpfulCount}
+                                    </button>
+                                  </div>
+                                  <p className="mt-2 whitespace-pre-wrap text-xs text-slate-600">{review.feedback}</p>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
