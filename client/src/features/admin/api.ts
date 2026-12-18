@@ -572,3 +572,33 @@ export async function downloadUserGdprJson(userId: number): Promise<string> {
   if (!res.ok) throw new Error('Failed to export GDPR user package');
   return res.text();
 }
+
+export interface PlatformGuardrails {
+  min_price_cents: number;
+  max_price_cents: number;
+  min_capacity: number;
+  max_capacity: number;
+  max_discount_percent: number;
+  updated_by: string;
+  updated_at: string;
+}
+
+export function fetchGuardrails(): Promise<{
+  guardrails: PlatformGuardrails;
+  violations: Array<{ cohort_id: number; cohort_title: string; course_title: string; price_cents: number; capacity: number }>;
+}> {
+  return apiFetch('/api/admin/guardrails');
+}
+
+export function saveGuardrails(payload: {
+  min_price_dollars: number;
+  max_price_dollars: number;
+  min_capacity: number;
+  max_capacity: number;
+  max_discount_percent: number;
+}): Promise<{ ok: boolean }> {
+  return apiFetch('/api/admin/guardrails', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}

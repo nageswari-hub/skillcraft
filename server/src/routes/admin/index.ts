@@ -16,6 +16,7 @@ import webhooksRoutes from './webhooks.js';
 import apiKeysRoutes from './apiKeys.js';
 import featureFlagsRoutes from './featureFlags.js';
 import backupRoutes from './backup.js';
+import guardrailsRoutes from './guardrails.js';
 
 const router = Router();
 
@@ -26,7 +27,7 @@ router.get('/health', (_req, res) => {
   res.json({
     ok: true,
     domain: 'admin-governance',
-    version: 'pr-23',
+    version: 'pr-24',
     timestamp: new Date().toISOString(),
   });
 });
@@ -47,5 +48,6 @@ router.use('/webhooks', webhooksRoutes);
 router.use('/api-keys', apiKeysRoutes);
 router.use('/feature-flags', featureFlagsRoutes);
 router.use('/backup', backupRoutes);
+router.use('/guardrails', guardrailsRoutes);
 
 export default router;
