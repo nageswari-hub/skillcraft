@@ -347,3 +347,33 @@ export function saveFeedbackMacro(input: FeedbackMacroInput, id?: number) {
 export function deleteFeedbackMacro(id: number) {
   return apiFetch(`${macroPath}/${id}`, { method: 'DELETE' });
 }
+
+export interface CampaignLinks {
+  cohorts: Array<{ id: number; course_title: string; cohort_title: string; start_date: string }>;
+  campaigns: Array<{
+    id: number;
+    campaign_name: string;
+    course_title: string;
+    cohort_title: string;
+    path: string;
+    status: 'active' | 'inactive';
+    eligible: boolean;
+    clicks: number;
+    enrollments: number | null;
+    conversionRate: number | null;
+  }>;
+}
+
+const campaignPath = '/api/instructor/campaign-links';
+
+export function fetchCampaignLinks(signal: AbortSignal) {
+  return apiFetch<CampaignLinks>(campaignPath, { signal });
+}
+
+export function createCampaignLink(cohortId: number, campaignName: string) {
+  return apiFetch(campaignPath, { method: 'POST', body: JSON.stringify({ cohortId, campaignName }) });
+}
+
+export function setCampaignStatus(id: number, status: 'active' | 'inactive') {
+  return apiFetch(`${campaignPath}/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+}

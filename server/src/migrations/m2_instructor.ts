@@ -10,6 +10,18 @@ export function runInstructorMigrations(db: DatabaseSync): void {
     db.exec('ALTER TABLE courses ADD COLUMN is_draft INTEGER NOT NULL DEFAULT 0 CHECK (is_draft IN (0, 1))');
   }
   db.exec(`
+    CREATE TABLE IF NOT EXISTS instructor_campaign_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instructor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+      campaign_name TEXT NOT NULL,
+      tracking_code TEXT NOT NULL UNIQUE,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),
+      clicks INTEGER NOT NULL DEFAULT 0 CHECK(clicks >= 0),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_instructor_campaign_owner ON instructor_campaign_links(instructor_id);
+
     CREATE TABLE IF NOT EXISTS instructor_peer_pairs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
