@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
+import campaignRoutes, { visitCampaign } from './campaignLinks.js';
 import duplicateRoutes from './duplicates.js';
 import announcementRoutes from './announcements.js';
 import peerRoutes from './peerPairs.js';
@@ -22,6 +23,7 @@ import dripPreviewRoutes from './dripPreview.js';
 import reorderRoutes from './reorder.js';
 
 const router = Router();
+router.get('/campaign-links/visit/:code', visitCampaign);
 router.use(requireAuth);
 router.use('/sessions/:id/polls', pollRoutes);
 router.use(requireRole('instructor'));
@@ -78,6 +80,7 @@ router.route('/courses/:id/meta')
     res.json(row);
   });
 
+router.use(campaignRoutes);
 router.use(duplicateRoutes);
 router.use(announcementRoutes);
 router.use(peerRoutes);

@@ -1,3 +1,4 @@
+import { PromotionalLinks } from '../features/instructor/payouts/PromotionalLinks';
 import { PeerReviewMatcher } from '../features/instructor/grading/PeerReviewMatcher';
 import { RubricGradingDrawer } from '../features/instructor/grading/RubricGradingDrawer';
 import { DuplicateCheck } from '../features/instructor/grading/DuplicateCheck';
@@ -1272,6 +1273,8 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
               </div>
             </div>
           )}
+
+          {user.role === 'instructor' && <PromotionalLinks />}
 
           {user.role === 'instructor' && (
             <form onSubmit={handleRequestPayout} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
