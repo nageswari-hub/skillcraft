@@ -98,5 +98,18 @@ export function runStudentMigrations(db: DatabaseSync): void {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       PRIMARY KEY(student_id, assignment_id)
     );
+
+    CREATE TABLE IF NOT EXISTS student_submission_links (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      link_type TEXT NOT NULL CHECK(link_type IN ('github', 'loom', 'figma')),
+      url TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(student_id, assignment_id, link_type, url)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_student_submission_links_owner
+      ON student_submission_links(student_id, assignment_id);
   `);
 }
