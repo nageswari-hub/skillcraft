@@ -23,7 +23,12 @@ import { DripCountdownChip, ExportCalendarButton } from '../features/student/Dri
 import { StudentProfileCard } from '../features/student/StudentProfileCard';
 import { ModuleDiscussion } from '../features/student/ModuleDiscussion';
 import { StudentStreakCard } from '../features/student/StudentStreakCard';
-import { notifyStudentActivityChanged } from '../features/student/api';
+import {
+  fetchStudentRsvps,
+  notifyStudentActivityChanged,
+  updateStudentRsvp,
+} from '../features/student/api';
+import type { StudentSessionRsvp } from '../features/student/api';
 
 interface DripModule {
   id: number;
@@ -154,6 +159,8 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const [tab, setTab] = useState<'cohorts' | 'sessions' | 'assignments' | 'certificates' | 'notes' | 'catalog'>('cohorts');
   const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
   const [sessions, setSessions] = useState<LiveSession[]>([]);
+  const [rsvps, setRsvps] = useState<Record<number, StudentSessionRsvp>>({});
+  const [rsvpSaving, setRsvpSaving] = useState<number | null>(null);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [catalog, setCatalog] = useState<CatalogCourse[]>([]);
@@ -184,18 +191,20 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [enrRes, sesRes, asgRes, certRes, catRes] = await Promise.all([
+      const [enrRes, sesRes, asgRes, certRes, catRes, rsvpRes] = await Promise.all([
         apiFetch<{ enrollments: Enrollment[] }>('/api/courses/enrollments/my'),
         apiFetch<{ sessions: LiveSession[] }>('/api/sessions'),
         apiFetch<{ assignments: Assignment[] }>('/api/assignments'),
         apiFetch<{ certificates: Certificate[] }>('/api/certificates'),
         apiFetch<{ courses: CatalogCourse[] }>('/api/courses'),
+        fetchStudentRsvps(),
       ]);
       setEnrollments(enrRes.enrollments);
       setSessions(sesRes.sessions);
       setAssignments(asgRes.assignments);
       setCertificates(certRes.certificates);
       setCatalog(catRes.courses);
+      setRsvps(Object.fromEntries(rsvpRes.rsvps.map((rsvp) => [rsvp.session_id, rsvp])));
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
     } finally {
@@ -244,6 +253,18 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
       await loadAll();
     } catch (e) {
       setBanner({ type: 'err', text: (e as Error).message });
+    }
+  };
+
+  const handleRsvp = async (sessionId: number, update: { attending?: boolean; remind_me?: boolean }) => {
+    setRsvpSaving(sessionId);
+    try {
+      const { rsvp } = await updateStudentRsvp(sessionId, update);
+      setRsvps((current) => ({ ...current, [sessionId]: rsvp }));
+    } catch (e) {
+      setBanner({ type: 'err', text: (e as Error).message });
+    } finally {
+      setRsvpSaving(null);
     }
   };
 
@@ -600,6 +621,34 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
+                    {s.status === 'scheduled' && new Date(s.scheduled_at).getTime() > Date.now() && (
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(rsvps[s.id]?.attending)}
+                          disabled={rsvpSaving === s.id}
+                          onClick={() =>
+                            void handleRsvp(s.id, { attending: !rsvps[s.id]?.attending })
+                          }
+                          className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+                            rsvps[s.id]?.attending
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'border border-slate-200 text-slate-700 hover:bg-slate-50'
+                          } disabled:opacity-50`}
+                        >
+                          {rsvps[s.id]?.attending ? 'Attending' : 'Attend'}
+                        </button>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(rsvps[s.id]?.remind_me)}
+                            disabled={!rsvps[s.id]?.attending || rsvpSaving === s.id}
+                            onChange={(e) => void handleRsvp(s.id, { remind_me: e.target.checked })}
+                          />
+                          Remind me
+                        </label>
+                      </div>
+                    )}
                     {s.is_checked_in ? (
                       <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-sm font-semibold border border-emerald-200">
                         <CheckCircle2 className="h-4 w-4" />

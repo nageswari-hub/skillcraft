@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 
 /**
  * Member 1 (Student Learning & Engagement) additive schema migrations.
- * Future PRs (#07-#30) append CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS here
+ * Future PRs (#08-#30) append CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS here
  * without modifying server/src/db.ts.
  */
 export function runStudentMigrations(db: DatabaseSync): void {
@@ -64,5 +64,16 @@ export function runStudentMigrations(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_student_activity_log_student_date
       ON student_activity_log(student_id, activity_date);
+
+    CREATE TABLE IF NOT EXISTS student_session_rsvps (
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      session_id INTEGER NOT NULL REFERENCES live_sessions(id) ON DELETE CASCADE,
+      attending INTEGER NOT NULL DEFAULT 0 CHECK(attending IN (0, 1)),
+      remind_me INTEGER NOT NULL DEFAULT 0 CHECK(remind_me IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY(student_id, session_id),
+      CHECK(remind_me = 0 OR attending = 1)
+    );
   `);
 }
