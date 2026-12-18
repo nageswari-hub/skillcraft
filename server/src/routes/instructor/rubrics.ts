@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../../db.js';
@@ -14,9 +15,13 @@ const criterion = z.object({
 }).strict();
 const rubric = z.object({ criteria: z.array(criterion).min(1) }).strict();
 
-function readRubric(id: number) {
+export function readRubric(id: number) {
   return db.prepare('SELECT id, criteria, description, weight, max_pts FROM instructor_rubrics WHERE assignment_id = ? ORDER BY id')
     .all(id);
+}
+
+export function rubricVersion(rows: ReturnType<typeof readRubric>) {
+  return createHash('sha256').update(JSON.stringify(rows)).digest('hex');
 }
 
 router.use(path, (req: AuthRequest, res, next) => {
@@ -37,7 +42,8 @@ router.use(path, (req: AuthRequest, res, next) => {
 });
 
 router.get(path, (req, res) => {
-  res.json({ criteria: readRubric(Number(req.params.id)) });
+  const criteria = readRubric(Number(req.params.id));
+  res.json({ criteria, version: rubricVersion(criteria) });
 });
 
 // Persist the entire rubric together so rebalancing weights never leaves a partial score.
