@@ -24,6 +24,45 @@ export function updateStudentProfile(profile: StudentProfile): Promise<{ profile
   });
 }
 
+export interface StudentModuleComment {
+  id: number;
+  student_id: number;
+  student_name: string;
+  parent_id: number | null;
+  comment_text: string;
+  created_at: string;
+}
+
+export interface StudentModuleThread extends StudentModuleComment {
+  replies: StudentModuleComment[];
+}
+
+export function fetchStudentModuleComments(
+  moduleId: number,
+  cohortId: number
+): Promise<{ comments: StudentModuleThread[] }> {
+  const query = new URLSearchParams({ cohort_id: String(cohortId) });
+  return apiFetch<{ comments: StudentModuleThread[] }>(
+    `/api/student/modules/${moduleId}/comments?${query.toString()}`
+  );
+}
+
+export function createStudentModuleComment(
+  moduleId: number,
+  cohortId: number,
+  commentText: string,
+  parentId?: number
+): Promise<{ id: number }> {
+  return apiFetch<{ id: number }>(`/api/student/modules/${moduleId}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({
+      cohort_id: cohortId,
+      comment_text: commentText,
+      ...(parentId === undefined ? {} : { parent_id: parentId }),
+    }),
+  });
+}
+
 export function fetchStudentHealth(): Promise<StudentHealthResponse> {
   return apiFetch<StudentHealthResponse>('/api/student/health');
 }

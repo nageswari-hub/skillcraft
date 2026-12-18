@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 
 /**
  * Member 1 (Student Learning & Engagement) additive schema migrations.
- * Future PRs (#02-#30) append CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS here
+ * Future PRs (#06-#30) append CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS here
  * without modifying server/src/db.ts.
  */
 export function runStudentMigrations(db: DatabaseSync): void {
@@ -31,5 +31,21 @@ export function runStudentMigrations(db: DatabaseSync): void {
 
     CREATE INDEX IF NOT EXISTS idx_student_notes_student_module
       ON student_notes(student_id, module_id);
+
+    CREATE TABLE IF NOT EXISTS student_module_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      module_id INTEGER NOT NULL REFERENCES modules(id) ON DELETE CASCADE,
+      cohort_id INTEGER NOT NULL REFERENCES cohorts(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      parent_id INTEGER REFERENCES student_module_comments(id) ON DELETE CASCADE,
+      comment_text TEXT NOT NULL CHECK(length(trim(comment_text)) BETWEEN 1 AND 4000),
+      is_question INTEGER NOT NULL DEFAULT 1 CHECK(is_question IN (0, 1)),
+      is_deleted INTEGER NOT NULL DEFAULT 0 CHECK(is_deleted IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_student_module_comments_thread
+      ON student_module_comments(module_id, cohort_id, parent_id, created_at);
   `);
 }

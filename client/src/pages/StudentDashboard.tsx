@@ -21,6 +21,7 @@ import { StudentTabShell } from '../features/student/StudentTabShell';
 import { StudyNotesSection } from '../features/student/StudyNotesSection';
 import { DripCountdownChip, ExportCalendarButton } from '../features/student/DripCountdownChip';
 import { StudentProfileCard } from '../features/student/StudentProfileCard';
+import { ModuleDiscussion } from '../features/student/ModuleDiscussion';
 
 interface DripModule {
   id: number;
@@ -526,6 +527,7 @@ export const StudentDashboard: React.FC<Props> = ({ user, onSwitchRole }) => {
                                   </span>
                                 </div>
                                 <p className="text-xs text-slate-500 mt-0.5">{m.summary}</p>
+                                {m.unlocked && <ModuleDiscussion moduleId={m.id} cohortId={enr.cohort_id} />}
                               </div>
                             </div>
                             <div className="flex items-center gap-2 shrink-0 text-xs flex-wrap">
