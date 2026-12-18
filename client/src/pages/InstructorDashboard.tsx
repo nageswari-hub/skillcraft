@@ -1,3 +1,4 @@
+import { TaxProfileCard } from '../features/instructor/payouts/TaxProfileCard';
 import { StatementButton } from '../features/instructor/payouts/StatementButton';
 import { PayoutMethodSettings } from '../features/instructor/payouts/PayoutMethodSettings';
 import { RevenueBreakdown } from '../features/instructor/payouts/RevenueBreakdown';
@@ -1280,6 +1281,7 @@ export const InstructorDashboard: React.FC<Props> = ({ user, onSwitchRole }) => 
           )}
 
           {user.role === 'instructor' && <PayoutMethodSettings key={user.id} onPreferred={setPayoutMethod} />}
+          {user.role === 'instructor' && <TaxProfileCard key={user.id} />}
           {user.role === 'instructor' && <RevenueBreakdown courses={courses} />}
           {user.role === 'instructor' && <PromotionalLinks />}
 

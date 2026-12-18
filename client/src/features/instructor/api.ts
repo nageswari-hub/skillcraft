@@ -448,3 +448,25 @@ export function updatePayoutMethod(change: MethodChange) {
     method: 'PUT', body: JSON.stringify(change),
   });
 }
+
+export interface TaxProfileFields {
+  legalEntityName: string;
+  businessType: 'individual' | 'business';
+  billingAddress: string;
+  country: string;
+  invoiceEmail: string;
+}
+
+export interface TaxProfile extends TaxProfileFields {
+  maskedTaxNumber: string;
+}
+
+export function fetchTaxProfile(signal: AbortSignal) {
+  return apiFetch<{ profile: TaxProfile | null }>('/api/instructor/tax-profile', { signal, cache: 'no-store' });
+}
+
+export function saveTaxProfile(input: TaxProfileFields & { taxRegistrationNumber?: string }) {
+  return apiFetch<{ profile: TaxProfile }>('/api/instructor/tax-profile', {
+    method: 'PUT', body: JSON.stringify(input),
+  });
+}
